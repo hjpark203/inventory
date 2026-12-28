@@ -12,7 +12,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#10191d;--card:#18252a;--ink:#e5eef0;--sub:#9db0b7;--line:#30424a;--main:#6cc5d0;--on:#0b2024;--soft:#1f3f45;--warn:#ffcb7d;--warnbg:#43320f;--bad:#ffaaa3;--badbg:#4a2020}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-main,header{max-width:1320px;margin:auto;padding:16px}
+main,header{max-width:1440px;margin:auto;padding:16px}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 h1{font-size:21px;margin:0 auto 0 0}h2{font-size:18px;margin:0 0 12px}
 button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 11px;min-width:0}
@@ -65,7 +65,7 @@ td.loc{white-space:normal;min-width:110px;word-break:keep-all}</style>
 </form>
 <div id="app" hidden>
   <div class="bar tabs">
-    <button data-tab="Plasma">Plasma</button><button data-tab="Cell">세포</button><button data-tab="List">시약</button><button data-tab="Box">시약 박스 배치도</button><button data-tab="Log">사용 기록</button>
+    <button data-tab="Plasma">Plasma</button><button data-tab="Cell">세포</button><button data-tab="Ab">형광항체</button><button data-tab="List">시약</button><button data-tab="Box">시약 박스 배치도</button><button data-tab="Log">사용 기록</button>
     <span style="flex:1"></span><button id="reload">새로고침</button>
   </div>
   <section id="vPlasma">
@@ -91,6 +91,12 @@ td.loc{white-space:normal;min-width:110px;word-break:keep-all}</style>
     <div class="bar"><input id="cq" type="search" placeholder="세포 이름, Lot No., 위치, 메모 검색" aria-label="검색"><label><input type="checkbox" id="cZero"> 다 쓴 stock도 보기</label></div>
     <p id="cCount" class="hint"></p>
     <div class="card scroll"><table><thead><tr id="cHead"></tr></thead><tbody id="cRows"></tbody></table><div id="cNone" class="empty"></div></div>
+  </section>
+  <section id="vAb" hidden>
+    <div class="bar"><button id="aUse" class="primary">선택한 항체 사용</button><button id="aClear">선택 해제</button><span style="flex:1"></span><button id="aExp">Excel 내보내기</button><button id="aAdd">항체 추가</button></div>
+    <div class="bar"><input id="aq" type="search" placeholder="항체, 형광, clone, Cat. No., Lot 검색" aria-label="검색"><select id="aKind" aria-label="구분"></select><select id="aFl" aria-label="형광"></select><select id="aSt" aria-label="상태"><option value="">모든 상태</option><option value="low">부족</option><option value="soon">30일 내 만료</option><option value="exp">만료됨</option><option value="zero">다 씀</option></select></div>
+    <p id="aCount" class="hint"></p>
+    <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="aAll" aria-label="보이는 항체 모두 선택"></th><th>항체</th><th>형광</th><th>농도</th><th>남은 test</th><th>남은 부피</th><th>남은 항체량</th><th>1 test당</th><th>유효기한</th><th>위치</th><th>상태</th><th></th></tr></thead><tbody id="aRows"></tbody></table><div id="aNone" class="empty"></div></div>
   </section>
   <section id="vList" hidden>
     <div class="bar"><button id="add" class="primary">시약 추가</button><span style="flex:1"></span><button id="imp">CSV 가져오기</button><button id="tpl">CSV 양식 받기</button><button id="exp">Excel 내보내기</button><input id="file" type="file" accept=".csv,text/csv" hidden></div>
@@ -129,6 +135,14 @@ td.loc{white-space:normal;min-width:110px;word-break:keep-all}</style>
   <p id="useErr" class="danger" role="alert"></p>
   <div class="foot"><button type="button" data-close>취소</button><button class="primary" id="useSave">사용 기록 저장</button></div>
 </form></dialog>
+<dialog id="aDlg" class="big"><form id="aF">
+  <h2>형광항체 사용 기록</h2>
+  <div class="form"><label>사용일<input name="date" type="date" required></label><label>실험명<input name="exp" required></label><label>염색할 sample(tube/well) 수<input name="ns" type="number" min="0" step="any"></label><label>여유 (%)<input name="ex" type="number" min="0" step="any"></label><label>메모<input name="memo"></label></div>
+  <p class="hint">사용량 = test 수 × 1 test당 사용량. test 수와 1 test당 사용량은 항체마다 고칠 수 있습니다.</p>
+  <div class="used"><table><thead><tr><th>항체</th><th>위치</th><th>test 수</th><th>1 test당 (µL)</th><th>사용량</th><th>사용 후</th><th></th></tr></thead><tbody id="aPlan"></tbody></table></div>
+  <p id="aErr" class="danger" role="alert"></p>
+  <div class="foot"><button type="button" data-close>취소</button><button class="primary">사용 기록 저장</button></div>
+</form></dialog>
 <dialog id="sDlg" class="big"><h2 id="sTitle"></h2><p id="sInfo" class="hint"></p>
   <div class="used"><table><thead><tr><th>vial</th><th>상태</th><th>부피 (µL)</th><th>남은 양 (µL)</th><th>해동</th><th>사용일</th><th>메모</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div>
   <div class="foot"><button type="button" id="sDel" class="danger">검체 삭제</button><button type="button" id="sIni">이니셜 수정</button><button type="button" id="sDate">채혈·위치 수정</button><button type="button" id="vAdd">vial 추가</button><button type="button" data-close>닫기</button><button type="button" id="sUse" class="primary">사용</button></div>
@@ -142,7 +156,7 @@ const F=[["name","시약명"],["type","종류"],["maker","제조사"],["cat","Ca
 const CSV={id:"ID",name:"시약명",type:"종류",maker:"제조사",cat:"Cat. No.",lot:"Lot 번호",freezer:"냉동고",rack:"랙",box:"박스",pos:"칸",qty:"수량",unit:"단위",min:"부족 기준",received:"입고일",expiry:"유효기한",memo:"메모"};
 let conn=null, D=blank(null), items=[], sha=null, editing=null, busy=false;
 
-function blank(d){d=d||{};return{...d,version:2,settings:{donors:3,wells:3,ml:1,conc:5,extra:10,...d.settings},samples:d.samples||[],cells:d.cells||[],items:d.items||[],log:d.log||[]}}
+function blank(d){d=d||{};return{...d,version:2,settings:{donors:3,wells:3,ml:1,conc:5,extra:10,...d.settings},samples:d.samples||[],cells:d.cells||[],abs:d.abs||[],items:d.items||[],log:d.log||[]}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -222,7 +236,7 @@ const boxKey=x=>JSON.stringify([x.freezer||"",x.rack||"",x.box]);
 const cmp=(a,b)=>String(a).localeCompare(String(b),"ko",{numeric:true});
 function options(el,list,first){const v=el.value;el.innerHTML=(first?`<option value="">${first}</option>`:"")+list.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join("");if([...el.options].some(o=>o.value===v))el.value=v}
 function render(){
-  renderPlasma();renderCells();renderLog();
+  renderPlasma();renderCells();renderAbs();renderLog();
   options($("fType"),[...new Set(items.map(x=>x.type).filter(Boolean))].sort(cmp).map(t=>[t,t]),"모든 종류");
   const q=$("q").value.trim().toLowerCase(),t=$("fType").value,s=$("fState").value,o=$("sort").value;
   const list=items.filter(x=>(!t||x.type===t)&&(!s||state(x).includes(s))&&(!q||[x.name,x.type,x.maker,x.cat,x.lot,loc(x),x.memo].join(" ").toLowerCase().includes(q)));
@@ -278,7 +292,7 @@ $("rows").onclick=e=>{
 $("grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.id)return openEdit(items.find(x=>x.id===b.dataset.id));const[f,r,x]=JSON.parse($("boxSel").value);openEdit(null,{freezer:f,rack:r,box:x,pos:b.dataset.pos})};
 $("add").onclick=()=>openEdit();
 ["q","fType","fState","sort"].forEach(i=>$(i).oninput=render);["boxSel","size"].forEach(i=>$(i).onchange=renderBox);
-function tab(t){["Plasma","Cell","List","Box","Log"].forEach(n=>$("v"+n).hidden=n!==t);document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t))}
+function tab(t){["Plasma","Cell","Ab","List","Box","Log"].forEach(n=>$("v"+n).hidden=n!==t);document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("reload").onclick=async()=>{setBusy(true,"불러오는 중…");say("");try{await pull();setBusy(false,"최신 상태")}catch(e){setBusy(false);say(e.message,true)}render()};
@@ -469,8 +483,53 @@ $("cExp").onclick=()=>{const l=cells(),line=cKind==="line";if(!l.length)return s
   xlsx(line?"cell_line_재고":"primary_cell_재고",[{name:CK[cKind],title:CK[cKind]+" 재고 현황",sub:`${l.length}개 stock, ${l.reduce((a,x)=>a+x.vials,0)} vial  |  출력일 ${day(0)}`,cols:[["No.",6],...(line?[["세포주",20],["Passage",11],["Lot No.",14]]:[["Lot No. (donor)",18],["세포",20]]),["구매처",14],["Cat. No.",13],["stock 날짜",13],["남은 vial",11],["vial당 세포 수 (×10⁶)",22],["총 세포 수 (×10⁶)",19],["Viability (%)",14],["해동 횟수",11],["보관 위치",18],["메모",26,"left"]],
     rows:l.map((x,i)=>[i+1,...(line?[x.type,x.pass,x.lot]:[x.lot,x.type]),x.maker,x.cat,x.stock,x.vials||{v:0,s:"bad"},x.per,+(x.vials*x.per).toFixed(3),x.via,x.thaw||0,x.loc,x.memo])}])};
 
+/* ---- 형광항체: vol(µL)이 기준. 부피를 모르면 tests로만 관리. per = 1 test당 µL, conc = µg/mL ---- */
+const AK=["형광항체","Isotype control","Viability dye","기타"],aname=x=>[x.target,x.fluor].filter(Boolean).join(" "),au=x=>x.vol!=null?"µL":"test",aamt=x=>x.vol!=null?x.vol:x.tests||0;
+const atests=x=>x.vol!=null?(x.per?x.vol/x.per:null):x.tests,aug=x=>x.vol!=null&&x.conc?x.vol*x.conc/1000:null,r3=x=>+(+x).toFixed(3),fl1=x=>Math.floor(x+1e-6).toLocaleString("ko-KR");
+const ast=x=>{const o=[],t=atests(x);if(aamt(x)<=0)o.push("zero");else if(x.min!=null&&t!=null&&t<=x.min)o.push("low");if(x.expiry){if(x.expiry<day(0))o.push("exp");else if(x.expiry<=day(30))o.push("soon")}return o},ATAG={...TAG,zero:'<span class="tag b">다 씀</span>'};
+let apick=new Set(),aplan=[];
+const AF=x=>[["kind","구분",AK,x.kind||AK[0]],["target","항체 이름 (예: CD14)","text",x.target||""],["fluor","형광 (예: PE)","text",x.fluor||""],["clone","Clone","text",x.clone||""],["host","Host / Isotype","text",x.host||""],["react","반응 종 (예: Human)","text",x.react||""],["maker","제조사","text",x.maker||""],["cat","Cat. No.","text",x.cat||""],["lot","Lot No.","text",x.lot||""],["conc","농도 (µg/mL, 0.5 mg/mL면 500)","number",x.conc??""],["per","1 test당 사용량 (µL)","number",x.per??""],["vol","지금 남은 부피 (µL)","number",x.vol??""],["tests","지금 남은 test 수 (부피를 모를 때)","number",x.vol!=null?"":x.tests??""],["min","부족 기준 (test 수)","number",x.min??""],["received","입고일","date",x.received||""],["opened","개봉일","date",x.opened||""],["expiry","유효기한","date",x.expiry||""],["loc","보관 위치","text",x.loc||""],["memo","메모","text",x.memo||""]];
+const afix=v=>{if(!v.target)throw new Error("항체 이름을 적어주세요.");if(v.vol===null&&v.tests===null)throw new Error("남은 부피나 남은 test 수 중 하나를 적어주세요.");if(v.vol===null&&v.per>0)v.vol=r3(v.tests*v.per);if(v.vol!==null)v.tests=null;if(v.per===0)v.per=null;if(v.conc===0)v.conc=null;return v};
+const alive=v=>{const t=v.vol??(v.tests!==null&&v.per>0?v.tests*v.per:null),p=[];if(t!==null){p.push(`부피 ${ul(t)} µL`);if(v.per>0)p.push(`${fl1(t/v.per)} test`);if(v.conc>0)p.push(`항체 ${ul(t*v.conc/1000)} µg`)}else if(v.tests!==null)p.push(`${v.tests} test. 1 test당 µL를 적으면 부피도 계산됩니다.`);
+  return{hint:(p.length?"계산: "+p.join(", "):"")+(v.vol!==null&&v.tests!==null?" (부피를 적어서 test 수 칸은 쓰지 않습니다)":"")}};
+function ashown(){const q=$("aq").value.trim().toLowerCase(),k=$("aKind").value,f=$("aFl").value,s=$("aSt").value;return D.abs.filter(x=>(s==="zero"||s||aamt(x)>0||q)&&(!k||x.kind===k)&&(!f||x.fluor===f)&&(!s||ast(x).includes(s))&&(!q||[aname(x),x.clone,x.host,x.react,x.maker,x.cat,x.lot,x.loc,x.memo].join(" ").toLowerCase().includes(q))).sort((a,b)=>cmp(a.target,b.target)||cmp(a.fluor,b.fluor)||cmp(a.expiry||"9999",b.expiry||"9999"))}
+function renderAbs(){
+  const u=(k,l)=>[...new Set(l.map(x=>x[k]).filter(Boolean))].sort(cmp).map(t=>[t,t]);options($("aKind"),u("kind",D.abs),"모든 구분");const k=$("aKind").value;options($("aFl"),u("fluor",D.abs.filter(x=>!k||x.kind===k)),"모든 형광");
+  apick=new Set([...apick].filter(i=>D.abs.some(x=>x.id===i&&aamt(x)>0)));const l=ashown(),c=t=>D.abs.filter(x=>ast(x).includes(t)).length,sm=t=>t?`<small>${esc(t)}</small>`:"",dash='<span class="hint">-</span>';
+  $("aCount").textContent=`전체 ${D.abs.length}개 중 ${l.length}개 표시, 부족 ${c("low")}, 만료 임박 ${c("soon")}, 만료됨 ${c("exp")}, 다 씀 ${c("zero")}${apick.size?`. 선택 ${apick.size}개`:""}`;
+  $("aRows").innerHTML=l.map(x=>{const t=atests(x),g=aug(x),on=aamt(x)>0;return`<tr data-id="${esc(x.id)}" class="${apick.has(x.id)?"pick":on?"":"zero"}"><td>${on?`<input type="checkbox" ${apick.has(x.id)?"checked":""} aria-label="${esc(aname(x))} 선택">`:""}</td><td class="name">${esc(x.target)}${sm([x.clone&&"clone "+x.clone,x.host,x.react].filter(Boolean).join(", "))}${sm([x.maker,x.cat,x.lot&&"Lot "+x.lot].filter(Boolean).join(" "))}${sm(x.memo)}</td><td>${esc(x.fluor)}</td><td>${x.conc?ul(x.conc)+" µg/mL":dash}</td><td>${t==null?dash:`<b>${fl1(t)}</b>`}</td><td>${x.vol==null?dash:ul(x.vol)+" µL"}</td><td>${g==null?dash:ul(g)+" µg"}</td><td>${x.per?ul(x.per)+" µL":dash}</td><td>${esc(x.expiry)}</td><td class="loc">${esc(x.loc)}</td><td>${ast(x).map(k=>ATAG[k]).join("")}</td><td><div class="acts">${on?'<button data-a="use">사용</button>':""}<button data-a="in">입고</button><button data-a="log">이력</button><button data-a="edit">수정</button></div></td></tr>`}).join("");
+  const can=l.filter(x=>aamt(x)>0);$("aAll").checked=can.length>0&&can.every(x=>apick.has(x.id));
+  $("aNone").hidden=!!l.length;$("aNone").textContent=D.abs.length?"조건에 맞는 항체가 없습니다.":"아직 항체가 없습니다. '항체 추가'로 시작하세요."}
+["aq","aKind","aFl","aSt"].forEach(i=>$(i).oninput=renderAbs);
+$("aAll").onclick=e=>{ashown().filter(x=>aamt(x)>0).forEach(x=>e.target.checked?apick.add(x.id):apick.delete(x.id));renderAbs()};
+$("aClear").onclick=()=>{apick.clear();renderAbs()};
+$("aUse").onclick=()=>apick.size?openAb([...apick]):say("사용할 항체를 왼쪽 칸에서 먼저 선택해주세요.",true);
+$("aAdd").onclick=()=>form("형광항체 추가",AF({}),v=>{afix(v);return commit(d=>{d.abs.push({id:uid(),...v})},"항체 추가: "+aname(v))},alive);
+const aget=(d,id)=>{const x=d.abs.find(x=>x.id===id);if(!x)throw new Error("이미 삭제된 항체입니다.");return x},aset=(x,v)=>{if(x.vol!=null)x.vol=v;else x.tests=v};
+$("aRows").onclick=e=>{const tr=e.target.closest("tr");if(!tr)return;const id=tr.dataset.id,x=D.abs.find(x=>x.id===id);
+  if(e.target.type==="checkbox"){e.target.checked?apick.add(id):apick.delete(id);return renderAbs()}
+  const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+  if(a==="use")return openAb([id]);if(a==="log"){$("lq").value=aname(x);renderLog();return tab("Log")}
+  if(a==="edit")return form(`${aname(x)} 수정`,[...AF(x),["del","이 항체를 목록에서 삭제",["아니요","삭제"],"아니요"]],v=>{const del=v.del==="삭제";delete v.del;if(del){if(!confirm(`${aname(x)}을(를) 삭제할까요? 사용 기록은 남습니다.`))return false;return commit(d=>{d.abs=d.abs.filter(x=>x.id!==id)},"항체 삭제: "+aname(x))}afix(v);return commit(d=>{Object.assign(aget(d,id),v)},"항체 수정: "+aname(v))},alive);
+  form(`${aname(x)} 입고 (같은 Lot만)`,[["amt",`들어온 양 (${au(x)})`,"number",""],["date","날짜","date",day(0)],["memo","메모","text",""]],v=>{if(!(v.amt>0))throw new Error("들어온 양을 0보다 크게 적어주세요.");return commit(d=>{const y=aget(d,id),before=aamt(y);aset(y,r3(before+v.amt));d.log.push({id:uid(),date:v.date,kind:"항체",op:"입고",ref:id,name:aname(y),amt:v.amt,unit:au(y),exp:"",memo:v.memo,before,after:aamt(y)})},`항체 입고: ${aname(x)} ${v.amt} ${au(x)}`)},v=>({hint:"Lot가 다르면 농도와 1 test당 사용량이 달라질 수 있으니 '항체 추가'로 따로 등록하세요."}))};
+const aneed=(x,p)=>x.vol!=null?(p.per>0?r3((p.t||0)*p.per):null):p.t;
+function openAb(ids){const f=$("aF").elements;f.date.value=day(0);f.exp.value="";f.ns.value=1;f.ex.value=0;f.memo.value="";aplan=ids.map(id=>{const x=D.abs.find(x=>x.id===id);return{id,t:1,per:x.per}}).sort((a,b)=>{const g=i=>D.abs.find(x=>x.id===i.id);return cmp(g(a).loc||"힣",g(b).loc||"힣")||cmp(aname(g(a)),aname(g(b)))});$("aErr").textContent="";drawAb();$("aDlg").showModal()}
+function drawAb(){$("aPlan").innerHTML=aplan.map((p,i)=>{const x=D.abs.find(x=>x.id===p.id);return`<tr data-i="${i}"><td>${esc(aname(x))}<small>${esc([x.maker,x.lot&&"Lot "+x.lot].filter(Boolean).join(" "))}</small>${ast(x).includes("exp")?ATAG.exp:""}</td><td>${esc(x.loc)}</td><td><input data-f="t" type="number" min="0" step="any" value="${p.t??""}" aria-label="test 수"></td><td>${x.vol!=null?`<input data-f="per" type="number" min="0" step="any" value="${p.per??""}" aria-label="1 test당 µL">`:'<span class="hint">test로 관리</span>'}</td><td class="u"></td><td class="after"></td><td><button type="button" class="danger">빼기</button></td></tr>`}).join("");[...$("aPlan").children].forEach(abRow)}
+function abRow(tr){const p=aplan[tr.dataset.i],x=D.abs.find(x=>x.id===p.id),n=aneed(x,p),l=n==null?null:r3(aamt(x)-n);tr.querySelector(".u").textContent=n==null?"":`${ul(n)} ${au(x)}`;tr.querySelector(".after").innerHTML=l==null?"":l<0?`<span class="tag b">${ul(-l)} ${au(x)} 부족</span>`:`${ul(l)} ${au(x)}`+(x.vol!=null&&p.per>0?`<small>${fl1(l/p.per)} test</small>`:"")}
+$("aPlan").oninput=e=>{const tr=e.target.closest("tr");aplan[tr.dataset.i][e.target.dataset.f]=num(e.target.value);$("aErr").textContent="";abRow(tr)};
+$("aPlan").onclick=e=>{const b=e.target.closest("button");if(b){aplan.splice(b.closest("tr").dataset.i,1);drawAb()}};
+$("aF").elements.ns.oninput=$("aF").elements.ex.oninput=()=>{const f=$("aF").elements,t=Math.ceil((num(f.ns.value)||0)*(1+(num(f.ex.value)||0)/100)*10-1e-6)/10;aplan.forEach(p=>p.t=t);$("aErr").textContent="";drawAb()};
+$("aF").onsubmit=async e=>{e.preventDefault();if(busy)return;const f=$("aF").elements,date=f.date.value,exp=f.exp.value.trim(),memo=f.memo.value.trim(),rows=aplan.map(p=>({...p}));
+  const bad=!rows.length?"기록할 항체가 없습니다.":!exp?"실험명을 적어주세요.":rows.map(p=>{const x=D.abs.find(x=>x.id===p.id);return!(p.t>0)?`${aname(x)}: test 수를 적어주세요.`:!(aneed(x,p)>0)?`${aname(x)}: 1 test당 사용량(µL)을 적어주세요.`:""}).find(Boolean);if(bad){$("aErr").textContent=bad;return}
+  const ok=await commit(d=>{for(const p of rows){const x=aget(d,p.id),n=aneed(x,p),before=aamt(x);if(n>before+1e-6)throw new Error(`${aname(x)}: ${ul(n)} ${au(x)}가 필요한데 ${ul(before)} ${au(x)}만 남았습니다.`);aset(x,r3(before-n));const first=!x.opened;if(first)x.opened=date;
+    d.log.push({id:uid(),date,kind:"항체",op:"사용",ref:p.id,name:aname(x),amt:n,unit:au(x),exp,memo,ab:{t:p.t,per:x.vol!=null?p.per:null,lot:x.lot||"",...(first?{first:1}:{})},before,after:aamt(x)})}},`항체 사용: ${exp} (${rows.length}개)`);
+  if(ok){apick.clear();$("aDlg").close();renderAbs()}else $("aErr").textContent=$("msg").textContent};
+$("aExp").onclick=()=>{const l=apick.size?D.abs.filter(x=>apick.has(x.id)):ashown();if(!l.length)return say("내보낼 항체가 없습니다.",true);
+  xlsx("형광항체_재고",[{name:"형광항체 재고",title:"형광항체 재고 현황",sub:`${l.length}개  |  출력일 ${day(0)}`,cols:[["No.",6],["항체",18],["형광",16],["Clone",12],["Host / Isotype",16],["제조사",14],["Cat. No.",13],["Lot No.",13],["농도 (µg/mL)",11],["1 test당 (µL)",10],["남은 test",9],["남은 부피 (µL)",11],["남은 항체량 (µg)",12],["개봉일",12],["유효기한",12],["보관 위치",16],["상태",12],["메모",20,"left"]],
+    rows:l.map((x,i)=>{const t=atests(x),g=aug(x),s=ast(x);return[i+1,x.target,x.fluor,x.clone,x.host,x.maker,x.cat,x.lot,x.conc,x.per,t==null?"":Math.floor(t+1e-6),x.vol,g==null?"":+g.toFixed(2),x.opened,x.expiry,x.loc,s.length?{v:s.map(k=>({low:"부족",soon:"만료 임박",exp:"만료됨",zero:"다 씀"})[k]).join(", "),s:s.includes("exp")||s.includes("zero")?"bad":"low"}:{v:"정상",s:"ok"},x.memo]})}])};
+
 const cellText=c=>[c.got!=null&&`해동 후 ${M6(c.got)} (회수율 ${Math.round(c.got/c.label*100)}%)`,c.via!=null&&`viability ${c.via}%`,c.used!=null&&`사용 ${M6(c.used)}`,c.made?`${M6(c.rp)} × ${c.rv} vial 재냉동`:c.rest].filter(Boolean).join(", ");
-const howText=x=>x.cell?cellText(x.cell):x.how==="keep"?`${ul(x.after.left)} µL 그대로 재냉동${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.how==="ali"?`${ul(x.each)} µL × ${x.made.length} aliquot 후 재냉동 (${x.made[0]}${x.made.length>1?"~"+x.made.at(-1):""}번)${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.drop?`남은 ${ul(x.drop)} µL 폐기`:x.kind==="Plasma"&&!x.after.left?"다 씀":"";
+const howText=x=>x.ab?`${ul(x.ab.t)} test${x.ab.per?` × ${ul(x.ab.per)} µL`:""}${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:x.cell?cellText(x.cell):x.how==="keep"?`${ul(x.after.left)} µL 그대로 재냉동${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.how==="ali"?`${ul(x.each)} µL × ${x.made.length} aliquot 후 재냉동 (${x.made[0]}${x.made.length>1?"~"+x.made.at(-1):""}번)${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.drop?`남은 ${ul(x.drop)} µL 폐기`:x.kind==="Plasma"&&!x.after.left?"다 씀":"";
 /* ---- 사용 기록 ---- */
 function logs(){const q=$("lq").value.trim().toLowerCase();return D.log.map((l,i)=>[l,i]).filter(([l])=>!q||[l.date,l.name,l.exp,l.memo,l.kind].join(" ").toLowerCase().includes(q)).sort((a,b)=>cmp(b[0].date,a[0].date)||b[1]-a[1]).map(x=>x[0])}
 function renderLog(){const l=logs();$("lCount").textContent=`기록 ${l.length}건${l.length>300?" (최근 300건만 표시)":""}`;$("lNone").hidden=!!l.length;
@@ -479,11 +538,12 @@ $("lq").oninput=renderLog;
 $("lRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.closest("tr").dataset.id,x=D.log.find(l=>l.id===id);if(!confirm(`${x.date} ${x.name} ${x.amt} ${x.unit} 기록을 취소하고 재고를 되돌릴까요?`))return;
   commit(d=>{const l=d.log.find(l=>l.id===id);if(!l)throw new Error("이미 취소된 기록입니다.");const late="그 뒤에 재고가 또 바뀌어 되돌릴 수 없습니다. 최근 기록부터 되돌리거나 직접 수정해주세요.";
     if(l.kind==="Plasma"){const s=d.samples.find(s=>s.key===l.ref),v=s&&s.vials.find(v=>v.n===l.vial);if(!v||JSON.stringify(snap(v))!==JSON.stringify(l.after))throw new Error(late);if(l.made){const kids=l.made.map(n=>s.vials.find(x=>x.n===n));if(kids.some(k=>!k||k.st!==ST[0]||k.vol!==l.each||k.used))throw new Error("나눠 담은 vial을 이미 썼거나 고쳐서 되돌릴 수 없습니다. 그 기록부터 되돌려주세요.");s.vials=s.vials.filter(x=>!l.made.includes(x.n))}Object.assign(v,l.before)}
+    else if(l.kind==="항체"){const x=d.abs.find(x=>x.id===l.ref);if(!x||au(x)!==l.unit||aamt(x)!==l.after)throw new Error(late);aset(x,l.before);if(l.ab&&l.ab.first&&x.opened===l.date)x.opened=""}
     else if(l.kind==="세포"){const c=d.cells.find(c=>c.id===l.ref);if(!c||c.vials!==l.after)throw new Error(late);const m=l.cell&&l.cell.made;if(m){const k=d.cells.find(c=>c.id===m);if(!k||k.vials!==l.cell.rv||k.per!==l.cell.rp)throw new Error("다시 얼린 stock을 이미 썼거나 고쳐서 되돌릴 수 없습니다. 그 기록부터 되돌려주세요.");d.cells=d.cells.filter(c=>c.id!==m)}c.vials=l.before}
     else{const i=d.items.find(i=>i.id===l.ref);if(!i||(num(i.qty)||0)!==l.after)throw new Error(late);i.qty=l.before}
     d.log=d.log.filter(l=>l.id!==id)},"사용 기록 취소: "+x.name)};
 $("lExp").onclick=()=>{const l=logs().reverse();if(!l.length)return say("내보낼 사용 기록이 없습니다.",true);const q=$("lq").value.trim(),smp=new Map(D.samples.map(s=>[s.key,s]));
-  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["대상 (검체, Lot, 시약)",30],["질환",13],["채혈일",12],["채혈 튜브",11],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["남은 것 보관",30],["메모",24,"left"]],
+  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["대상 (검체, Lot, 시약)",30],["질환",13],["채혈일",12],["채혈 튜브",11],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["상세 (test, 재냉동 등)",30],["메모",24,"left"]],
     rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",s?s.tube||"미표기":"",x.vial,x.amt,x.unit,p?(x.made?x.made.length*x.each:x.after.left||0):x.after,howText(x),x.memo]})}])};
 
 /* ---- CSV ---- */
@@ -502,7 +562,7 @@ function xlsx(name,sheets){
   const col=i=>(i>25?String.fromCharCode(64+Math.floor(i/26)):"")+String.fromCharCode(65+i%26),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',M='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const cell=(v,c,r,st)=>{if(v&&typeof v==="object"){st=XS[v.s];v=v.v}const a=col(c)+r;return v===null||v===undefined||v===""?`<c r="${a}" s="${st}"/>`:typeof v==="number"?`<c r="${a}" s="${st}"><v>${v}</v></c>`:`<c r="${a}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`};
   const ws=sheets.map((s,k)=>{const n=s.cols.length,e=col(n-1),last=s.rows.length+4;
-    return H+`<worksheet ${M}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${e}${last}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"${k?"":' tabSelected="1"'}><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${s.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c[1]}" customWidth="1"/>`).join("")}</cols><sheetData><row r="1" ht="28" customHeight="1">${cell(s.title,0,1,1)}</row><row r="2" ht="18" customHeight="1">${cell(s.sub,0,2,2)}</row><row r="3" ht="6" customHeight="1"/><row r="4" ht="24" customHeight="1">${s.cols.map((c,i)=>cell(c[0],i,4,3)).join("")}</row>`+
+    return H+`<worksheet ${M}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${e}${last}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"${k?"":' tabSelected="1"'}><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${s.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c[1]}" customWidth="1"/>`).join("")}</cols><sheetData><row r="1" ht="28" customHeight="1">${cell(s.title,0,1,1)}</row><row r="2" ht="18" customHeight="1">${cell(s.sub,0,2,2)}</row><row r="3" ht="6" customHeight="1"/><row r="4" ht="32" customHeight="1">${s.cols.map((c,i)=>cell(c[0],i,4,3)).join("")}</row>`+
     s.rows.map((r,j)=>{const lines=Math.max(1,...r.map((v,i)=>{const t=String(v&&typeof v==="object"?v.v:v??"");return Math.ceil([...t].reduce((a,c)=>a+(c>"\u2e80"?1.8:1),0)/(s.cols[i][1]-1)-.01)}));return`<row r="${j+5}" ht="${lines>1?lines*14+4:18}" customHeight="1">${r.map((v,i)=>cell(v,i,j+5,s.cols[i][2]?XS[s.cols[i][2]]:Number.isInteger(v)?XS.int:XS.mid)).join("")}</row>`}).join("")+
     `</sheetData><autoFilter ref="A4:${e}${last}"/><mergeCells count="2"><mergeCell ref="A1:${e}1"/><mergeCell ref="A2:${e}2"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`});
   const F=(x,sz,c)=>`<font>${x}<sz val="${sz}"/><color rgb="FF${c}"/><name val="맑은 고딕"/><family val="2"/><charset val="129"/></font>`,fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`,side=(n,t,c)=>`<${n} style="${t}"><color rgb="FF${c}"/></${n}>`,xf=(f,l,b,h,nf,w)=>`<xf numFmtId="${nf||0}" fontId="${f}" fillId="${l}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"${w?' wrapText="1"':""}/></xf>`;
