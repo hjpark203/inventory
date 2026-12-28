@@ -42,7 +42,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}.foot .danger{margin-right:auto}
 .hint{font-size:13px;color:var(--sub)}
 .used{max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:12px}.used td,.used th{padding:6px 8px}.used input{width:90px}.used select{max-width:230px}
-dialog.big{width:min(900px,96vw)}tr.zero td{color:var(--sub)}tr.pick td{background:var(--soft)}.g{background:var(--soft)}.acts{display:flex;gap:6px}.acts button{padding:4px 10px}
+dialog.big{width:min(1120px,97vw)}.used .ali{display:flex;gap:5px;align-items:center;margin-top:5px;font-size:13px}.used .ali input{width:72px;padding:5px 7px}tr.zero td{color:var(--sub)}tr.pick td{background:var(--soft)}.g{background:var(--soft)}.acts{display:flex;gap:6px}.acts button{padding:4px 10px}
 details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form{margin-top:10px}
 td.loc{white-space:normal;min-width:110px;word-break:keep-all}</style>
 </head>
@@ -123,9 +123,9 @@ td.loc{white-space:normal;min-width:110px;word-break:keep-all}</style>
   <h2>Plasma 사용 기록</h2>
   <div class="form"><label>사용일<input name="date" type="date" required></label><label>실험명<input name="exp" required></label><label>검체당 well 수<input name="wells" type="number" min="0" step="any"></label>
   <label>vial 자동 선택<select name="order"><option value="fresh">해동 횟수 적은 것부터</option><option value="open">쓰던 vial부터</option></select></label>
-  <label>쓰고 남은 것<select name="rest"><option value="keep">재냉동 (남은 양 유지)</option><option value="drop">폐기</option></select></label><label>메모<input name="memo"></label></div>
+  <label>쓰고 남은 것 (모두 한 번에)<select name="rest"><option value="">vial마다 선택</option><option value="keep">그대로 재냉동</option><option value="ali">aliquot해서 재냉동</option><option value="drop">폐기</option></select></label><label>메모<input name="memo"></label></div>
   <p class="hint" id="useHint"></p>
-  <div class="used"><table><thead><tr><th>검체</th><th>위치</th><th>vial</th><th>사용량 (µL)</th><th>사용 후</th><th></th></tr></thead><tbody id="useRows"></tbody></table></div>
+  <div class="used"><table><thead><tr><th>검체</th><th>위치</th><th>vial</th><th>사용량 (µL)</th><th>남는 양</th><th>남은 것 보관</th><th></th></tr></thead><tbody id="useRows"></tbody></table></div>
   <p id="useErr" class="danger" role="alert"></p>
   <div class="foot"><button type="button" data-close>취소</button><button class="primary" id="useSave">사용 기록 저장</button></div>
 </form></dialog>
@@ -352,34 +352,49 @@ function choose(s,amt,order){
   const out=[];let rest=amt;for(const v of c.sort((a,b)=>avail(b)-avail(a))){if(rest<=0)break;const x=Math.min(rest,avail(v));out.push({key:s.key,n:v.n,amt:+x.toFixed(3)});rest-=x}
   return out;
 }
-let useKeys=[];
+let useKeys=[],useWarn="";
 function makePlan(){const f=$("useF").elements,w=num(f.wells.value)||0,short=[];
-  plan=useKeys.flatMap(k=>{const s=D.samples.find(x=>x.key===k),a=need(s,w),t=total(s);if(t<=0){short.push(k+" (재고 없음)");return[]}if(t<a)short.push(`${k} (${ul(a)} µL 필요, ${ul(t)} µL 남음)`);return choose(s,a,f.order.value)});
+  plan=useKeys.flatMap(k=>{const s=D.samples.find(x=>x.key===k),a=need(s,w),t=total(s);if(t<=0){short.push(k+" (재고 없음)");return[]}if(t<a)short.push(`${k} (${ul(a)} µL 필요, ${ul(t)} µL 남음)`);return choose(s,a,f.order.value)});const rv=f.rest.value;if(rv)plan.forEach(p=>{p.keep=rv;if(rv==="ali")autoVol(p)});
   const tb=[...new Set(useKeys.map(k=>D.samples.find(x=>x.key===k).tube||"미표기"))];
-  $("useErr").textContent=[tb.length>1&&`채혈 튜브가 섞여 있습니다: ${tb.join(", ")}.`,short.length&&"양이 모자란 검체: "+short.join(", ")].filter(Boolean).join(" ");drawPlan()}
+  $("useErr").textContent=[tb.length>1&&`채혈 튜브가 섞여 있습니다: ${tb.join(", ")}.`,short.length&&"양이 모자란 검체: "+short.join(", ")].filter(Boolean).join(" ");useWarn=$("useErr").textContent;drawPlan()}
 function drawPlan(){
   $("useHint").textContent=`검체당 사용량 = well 수 × ${D.settings.ml} mL × ${D.settings.conc}% + 여유 ${D.settings.extra}%. 1:1 희석액은 2배로 계산합니다. vial과 사용량은 직접 고칠 수 있습니다.`;
-  $("useRows").innerHTML=plan.map((p,i)=>{const s=D.samples.find(x=>x.key===p.key);return`<tr data-i="${i}"><td>${esc(p.key)}${ini(p.key)?` <span class="tag g">${esc(ini(p.key))}</span>`:""}<small>${esc(s.dx)}${s.dil?", 1:1 희석액":", 원액"}</small><small>${s.drawn?`채혈 ${esc(s.drawn)} `:""}${tube(s)}</small>${s.memo?`<small class="danger">${esc(s.memo)}</small>`:""}</td><td>${s.slot?`<b>${esc(s.slot)}</b>`:""}</td><td><select aria-label="vial">${s.vials.filter(v=>avail(v)>0).map(v=>`<option value="${v.n}" ${v.n===p.n?"selected":""}>${v.n}번, ${ul(avail(v))} µL, 해동 ${v.thaw||0}회</option>`).join("")}</select></td><td><input type="number" min="0" step="any" value="${p.amt}" aria-label="사용량"></td><td class="after"></td><td><button type="button" class="danger">빼기</button></td></tr>`}).join("");
+  $("useRows").innerHTML=plan.map((p,i)=>{const s=D.samples.find(x=>x.key===p.key);return`<tr data-i="${i}"><td>${esc(p.key)}${ini(p.key)?` <span class="tag g">${esc(ini(p.key))}</span>`:""}<small>${esc(s.dx)}${s.dil?", 1:1 희석액":", 원액"}</small><small>${s.drawn?`채혈 ${esc(s.drawn)} `:""}${tube(s)}</small>${s.memo?`<small class="danger">${esc(s.memo)}</small>`:""}</td><td>${s.slot?`<b>${esc(s.slot)}</b>`:""}</td><td><select data-f="n" aria-label="vial">${s.vials.filter(v=>avail(v)>0).map(v=>`<option value="${v.n}" ${v.n===p.n?"selected":""}>${v.n}번, ${ul(avail(v))} µL, 해동 ${v.thaw||0}회</option>`).join("")}</select></td><td><input type="number" min="0" step="any" value="${p.amt}" data-f="amt" aria-label="사용량"></td><td class="after"></td><td class="rest"></td><td><button type="button" class="danger">빼기</button></td></tr>`}).join("");
   after();
 }
-function after(){[...$("useRows").children].forEach(tr=>{const p=plan[tr.dataset.i],v=D.samples.find(s=>s.key===p.key).vials.find(v=>v.n===p.n),l=avail(v)-(p.amt||0);tr.querySelector(".after").innerHTML=l<-1e-6?'<span class="tag b">초과</span>':ul(Math.max(0,l))+" µL"})}
-function openUse(keys){const by=new Map(D.samples.map(s=>[s.key,s]));useKeys=[...keys].sort((a,b)=>slotCmp(by.get(a),by.get(b))||cmp(a,b));const f=$("useF").elements;f.date.value=day(0);f.wells.value=D.settings.donors*D.settings.wells;f.memo.value="";f.rest.value="keep";makePlan();$("useDlg").showModal()}
+const KEEP={keep:"그대로 재냉동",ali:"aliquot해서 재냉동",drop:"폐기"};
+const leftOf=p=>+(avail(D.samples.find(s=>s.key===p.key).vials.find(v=>v.n===p.n))-(p.amt||0)).toFixed(3);
+const autoVol=p=>{p.cnt=p.cnt||2;p.vol=Math.max(0,Math.floor(leftOf(p)/p.cnt))};
+function restCell(tr,p){const l=leftOf(p),c=tr.querySelector(".rest");if(l<=0){c.innerHTML='<span class="hint">남지 않음</span>';return}
+  c.innerHTML=`<select data-f="keep" aria-label="남은 것 보관"><option value="">선택하세요</option>${Object.entries(KEEP).map(([k,t])=>`<option value="${k}" ${p.keep===k?"selected":""}>${t}</option>`).join("")}</select>`+(p.keep==="ali"?`<div class="ali"><input data-f="vol" type="number" min="0" step="any" value="${p.vol??""}" aria-label="aliquot 부피">µL ×<input data-f="cnt" type="number" min="1" step="1" value="${p.cnt??""}" aria-label="aliquot 개수">개</div><small class="sum"></small>`:"");sum(tr,p)}
+function sum(tr,p){const e=tr.querySelector(".sum");if(!e)return;const t=(p.cnt||0)*(p.vol||0),d=+(leftOf(p)-t).toFixed(3);e.textContent=d<0?`${ul(-d)} µL 초과`:d>0?`나머지 ${ul(d)} µL는 손실로 기록`:"딱 맞음"}
+function after(){[...$("useRows").children].forEach(tr=>{const p=plan[tr.dataset.i],l=leftOf(p);tr.querySelector(".after").innerHTML=l<0?'<span class="tag b">초과</span>':ul(l)+" µL";restCell(tr,p)})}
+function openUse(keys){const by=new Map(D.samples.map(s=>[s.key,s]));useKeys=[...keys].sort((a,b)=>slotCmp(by.get(a),by.get(b))||cmp(a,b));const f=$("useF").elements;f.date.value=day(0);f.wells.value=D.settings.donors*D.settings.wells;f.memo.value="";f.rest.value="";makePlan();$("useDlg").showModal()}
 $("useF").elements.wells.oninput=makePlan;$("useF").elements.order.onchange=makePlan;
-$("useRows").oninput=e=>{const p=plan[e.target.closest("tr").dataset.i];if(e.target.tagName==="SELECT")p.n=+e.target.value;else p.amt=num(e.target.value);after()};
+$("useRows").oninput=e=>{const tr=e.target.closest("tr"),p=plan[tr.dataset.i],k=e.target.dataset.f,v=e.target.value;$("useErr").textContent=useWarn;
+  if(k==="keep"){p.keep=v;if(v==="ali")autoVol(p);return restCell(tr,p)}
+  if(k==="cnt"){p.cnt=num(v);if(p.cnt>=1){p.vol=Math.max(0,Math.floor(leftOf(p)/p.cnt));tr.querySelector("[data-f=vol]").value=p.vol}return sum(tr,p)}
+  if(k==="vol"){p.vol=num(v);return sum(tr,p)}
+  if(k==="n")p.n=+v;else p.amt=num(v);if(p.keep==="ali")autoVol(p);
+  const l=leftOf(p);tr.querySelector(".after").innerHTML=l<0?'<span class="tag b">초과</span>':ul(l)+" µL";restCell(tr,p)};
+$("useF").elements.rest.onchange=e=>{const v=e.target.value;if(!v)return;plan.forEach(p=>{p.keep=v;if(v==="ali")autoVol(p)});after()};
 $("useRows").onclick=e=>{const b=e.target.closest("button");if(b){plan.splice(b.closest("tr").dataset.i,1);drawPlan()}};
 const snap=v=>({st:v.st,left:v.left??null,thaw:v.thaw||0,used:v.used||""});
-$("useF").onsubmit=async e=>{e.preventDefault();if(busy)return;const f=$("useF").elements,date=f.date.value,exp=f.exp.value.trim(),memo=f.memo.value.trim(),drop=f.rest.value==="drop",rows=plan.map(p=>({...p}));
-  const bad=!rows.length?"기록할 vial이 없습니다.":rows.some(p=>!(p.amt>0))?"사용량을 0보다 크게 적어주세요.":new Set(rows.map(p=>p.key+"|"+p.n)).size<rows.length?"같은 vial이 두 줄에 있습니다. 한 줄로 합쳐주세요.":!exp?"실험명을 적어주세요.":"";
+$("useF").onsubmit=async e=>{e.preventDefault();if(busy)return;const f=$("useF").elements,date=f.date.value,exp=f.exp.value.trim(),memo=f.memo.value.trim(),rows=plan.map(p=>({...p}));
+  const bad=!rows.length?"기록할 vial이 없습니다.":rows.some(p=>!(p.amt>0))?"사용량을 0보다 크게 적어주세요.":new Set(rows.map(p=>p.key+"|"+p.n)).size<rows.length?"같은 vial이 두 줄에 있습니다. 한 줄로 합쳐주세요.":!exp?"실험명을 적어주세요.":rows.map(p=>{const l=leftOf(p),w=`${p.key} ${p.n}번 vial: `;if(l<=0)return"";if(!KEEP[p.keep])return w+"남은 것을 어떻게 보관할지 골라주세요.";if(p.keep!=="ali")return"";if(!(p.cnt>=1&&p.cnt<=50&&p.cnt%1===0))return w+"aliquot 개수를 1~50으로 적어주세요.";if(!(p.vol>0))return w+"aliquot 부피를 적어주세요.";return p.cnt*p.vol>l+1e-6?w+"aliquot 합계가 남은 양보다 많습니다.":""}).find(Boolean)||"";
   if(bad){$("useErr").textContent=bad;return}
   const ok=await commit(d=>{for(const p of rows){const s=d.samples.find(x=>x.key===p.key),v=s&&s.vials.find(v=>v.n===p.n);if(!v)throw new Error(`${p.key} ${p.n}번 vial이 없습니다.`);
     const a=avail(v);if(p.amt>a+1e-6)throw new Error(`${p.key} ${p.n}번 vial에는 ${ul(a)} µL만 있습니다.`);
     const before=snap(v),left=+(a-p.amt).toFixed(3);v.used=date;v.thaw=(v.thaw||0)+1;
-    if(left<=0||drop){v.st=ST[2];v.left=null}else{v.st=ST[1];v.left=left}
-    d.log.push({id:uid(),date,kind:"Plasma",op:"사용",ref:p.key,vial:p.n,name:`${p.key} (${s.dx||""})`,amt:p.amt,unit:"µL",exp,memo,drop:drop&&left>0?left:0,before,after:snap(v)})}},`Plasma 사용: ${exp} (${new Set(rows.map(p=>p.key)).size}명)`);
+    const how=left<=0?"":p.keep;let made=null,lost=0;
+    if(how==="keep"){v.st=ST[1];v.left=left}
+    else if(how==="ali"){v.st=ST[3];v.left=null;lost=+(left-p.cnt*p.vol).toFixed(3);if(lost<-1e-6)throw new Error(`${p.key} ${p.n}번: aliquot 합계가 남은 양보다 많습니다.`);made=[];let n=Math.max(...s.vials.map(x=>x.n));for(let i=0;i<p.cnt;i++){s.vials.push({n:++n,vol:p.vol,st:ST[0],thaw:v.thaw,from:v.n,cut:date});made.push(n)}}
+    else{v.st=ST[2];v.left=null;lost=how==="drop"?left:0}
+    d.log.push({id:uid(),date,kind:"Plasma",op:"사용",ref:p.key,vial:p.n,name:`${p.key} (${s.dx||""})`,amt:p.amt,unit:"µL",exp,memo,how,...(made?{made,each:p.vol}:{}),drop:Math.max(0,lost),before,after:snap(v)})}},`Plasma 사용: ${exp} (${new Set(rows.map(p=>p.key)).size}명)`);
   if(ok){picked.clear();$("useDlg").close();if($("sDlg").open)$("sDlg").close();render()}else $("useErr").textContent=$("msg").textContent};
 function openSample(k){cur=k;const s=D.samples.find(x=>x.key===k);if(!s){$("sDlg").close();return}
   $("sTitle").textContent=k+(s.name?` (${s.name})`:"");$("sInfo").textContent=[ini(k)&&"이니셜 "+ini(k),s.dx,s.drawn&&"채혈일 "+s.drawn,"채혈 튜브 "+(s.tube||"미표기"),s.src,s.dil?"PBS 1:1 희석액":"원액",s.slot&&`보관: ${[s.frz,s.slot].filter(Boolean).join(", ")}`,s.loc&&"엑셀에 있던 위치 기록: "+s.loc,`총 ${+(total(s)/1000).toFixed(3)} mL`,s.memo].filter(Boolean).join(" · ");
-  $("vRows").innerHTML=s.vials.map(v=>`<tr data-n="${v.n}" class="${avail(v)?"":"zero"}"><td>${v.n}${v.from?`<small>${v.from}번에서 나눔</small>`:""}</td><td>${esc(v.st)}</td><td>${v.vol??"모름"}</td><td>${ul(avail(v))}</td><td>${v.thaw||0}회</td><td>${esc(v.used)}</td><td class="name">${esc(v.memo)}</td><td><button type="button">수정</button></td></tr>`).join("");
+  $("vRows").innerHTML=s.vials.map(v=>`<tr data-n="${v.n}" class="${avail(v)?"":"zero"}"><td>${v.n}${v.from?`<small>${v.from}번에서 나눔${v.cut?", "+esc(v.cut):""}</small>`:""}</td><td>${esc(v.st)}</td><td>${v.vol??"모름"}</td><td>${ul(avail(v))}</td><td>${v.thaw||0}회</td><td>${esc(v.used)}</td><td class="name">${esc(v.memo)}</td><td><button type="button">수정</button></td></tr>`).join("");
   $("sUse").hidden=total(s)<=0;if(!$("sDlg").open)$("sDlg").showModal()}
 $("sUse").onclick=()=>openUse([cur]);
 const VF=v=>[["st","상태",ST,v.st],["vol","부피 (µL)","number",v.vol??""],["left","남은 양 (µL, 사용 중일 때)","number",v.left??""],["thaw","해동 횟수","number",v.thaw||0],["used","사용일","date",v.used||""],["memo","메모","text",v.memo||""]];
@@ -442,20 +457,21 @@ $("cExp").onclick=()=>{const l=cells(),line=cKind==="line";if(!l.length)return s
   xlsx(line?"cell_line_재고":"primary_cell_재고",[{name:CK[cKind],title:CK[cKind]+" 재고 현황",sub:`${l.length}개 stock, ${l.reduce((a,x)=>a+x.vials,0)} vial  |  출력일 ${day(0)}`,cols:[["No.",6],...(line?[["세포주",20],["Passage",11],["Lot No.",14]]:[["Lot No. (donor)",18],["세포",20]]),["구매처",14],["Cat. No.",13],["stock 날짜",13],["남은 vial",11],["vial당 세포 수 (×10⁶)",22],["총 세포 수 (×10⁶)",19],["Viability (%)",14],["해동 횟수",11],["보관 위치",18],["메모",26,"left"]],
     rows:l.map((x,i)=>[i+1,...(line?[x.type,x.pass,x.lot]:[x.lot,x.type]),x.maker,x.cat,x.stock,x.vials||{v:0,s:"bad"},x.per,+(x.vials*x.per).toFixed(3),x.via,x.thaw||0,x.loc,x.memo])}])};
 
+const howText=x=>x.how==="keep"?`${ul(x.after.left)} µL 그대로 재냉동`:x.how==="ali"?`${ul(x.each)} µL × ${x.made.length} aliquot 후 재냉동 (${x.made[0]}${x.made.length>1?"~"+x.made.at(-1):""}번)${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.drop?`남은 ${ul(x.drop)} µL 폐기`:x.kind==="Plasma"&&!x.after.left?"다 씀":"";
 /* ---- 사용 기록 ---- */
 function logs(){const q=$("lq").value.trim().toLowerCase();return D.log.map((l,i)=>[l,i]).filter(([l])=>!q||[l.date,l.name,l.exp,l.memo,l.kind].join(" ").toLowerCase().includes(q)).sort((a,b)=>cmp(b[0].date,a[0].date)||b[1]-a[1]).map(x=>x[0])}
 function renderLog(){const l=logs();$("lCount").textContent=`기록 ${l.length}건${l.length>300?" (최근 300건만 표시)":""}`;$("lNone").hidden=!!l.length;
-  $("lRows").innerHTML=l.slice(0,300).map(x=>`<tr data-id="${esc(x.id)}"><td>${esc(x.date)}</td><td>${esc(x.kind)} ${esc(x.op)}</td><td class="name">${esc(x.name)}${x.vial?`<small>${x.vial}번 vial</small>`:""}</td><td>${esc(x.amt)} ${esc(x.unit)}${x.drop?`<small>남은 ${esc(x.drop)} µL 폐기</small>`:""}</td><td class="name">${esc(x.exp)}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td><button>되돌리기</button></td></tr>`).join("")}
+  $("lRows").innerHTML=l.slice(0,300).map(x=>`<tr data-id="${esc(x.id)}"><td>${esc(x.date)}</td><td>${esc(x.kind)} ${esc(x.op)}</td><td class="name">${esc(x.name)}${x.vial?`<small>${x.vial}번 vial</small>`:""}</td><td>${esc(x.amt)} ${esc(x.unit)}${howText(x)?`<small>${esc(howText(x))}</small>`:""}</td><td class="name">${esc(x.exp)}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td><button>되돌리기</button></td></tr>`).join("")}
 $("lq").oninput=renderLog;
 $("lRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.closest("tr").dataset.id,x=D.log.find(l=>l.id===id);if(!confirm(`${x.date} ${x.name} ${x.amt} ${x.unit} 기록을 취소하고 재고를 되돌릴까요?`))return;
   commit(d=>{const l=d.log.find(l=>l.id===id);if(!l)throw new Error("이미 취소된 기록입니다.");const late="그 뒤에 재고가 또 바뀌어 되돌릴 수 없습니다. 최근 기록부터 되돌리거나 직접 수정해주세요.";
-    if(l.kind==="Plasma"){const s=d.samples.find(s=>s.key===l.ref),v=s&&s.vials.find(v=>v.n===l.vial);if(!v||JSON.stringify(snap(v))!==JSON.stringify(l.after))throw new Error(late);Object.assign(v,l.before)}
+    if(l.kind==="Plasma"){const s=d.samples.find(s=>s.key===l.ref),v=s&&s.vials.find(v=>v.n===l.vial);if(!v||JSON.stringify(snap(v))!==JSON.stringify(l.after))throw new Error(late);if(l.made){const kids=l.made.map(n=>s.vials.find(x=>x.n===n));if(kids.some(k=>!k||k.st!==ST[0]||k.vol!==l.each||k.used))throw new Error("나눠 담은 vial을 이미 썼거나 고쳐서 되돌릴 수 없습니다. 그 기록부터 되돌려주세요.");s.vials=s.vials.filter(x=>!l.made.includes(x.n))}Object.assign(v,l.before)}
     else if(l.kind==="세포"){const c=d.cells.find(c=>c.id===l.ref);if(!c||c.vials!==l.after)throw new Error(late);c.vials=l.before}
     else{const i=d.items.find(i=>i.id===l.ref);if(!i||(num(i.qty)||0)!==l.after)throw new Error(late);i.qty=l.before}
     d.log=d.log.filter(l=>l.id!==id)},"사용 기록 취소: "+x.name)};
 $("lExp").onclick=()=>{const l=logs().reverse();if(!l.length)return say("내보낼 사용 기록이 없습니다.",true);const q=$("lq").value.trim(),smp=new Map(D.samples.map(s=>[s.key,s]));
-  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["대상 (검체, Lot, 시약)",30],["질환",13],["채혈일",12],["채혈 튜브",11],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["메모",28,"left"]],
-    rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",s?s.tube||"미표기":"",x.vial,x.amt,x.unit,p?x.after.left||0:x.after,[x.memo,x.drop?`남은 ${x.drop} µL 폐기`:""].filter(Boolean).join(" / ")]})}])};
+  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["대상 (검체, Lot, 시약)",30],["질환",13],["채혈일",12],["채혈 튜브",11],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["남은 것 보관",30],["메모",24,"left"]],
+    rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",s?s.tube||"미표기":"",x.vial,x.amt,x.unit,p?(x.made?x.made.length*x.each:x.after.left||0):x.after,howText(x),x.memo]})}])};
 
 /* ---- CSV ---- */
 function saveCsv(name,rows){
