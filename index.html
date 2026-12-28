@@ -12,7 +12,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#10191d;--card:#18252a;--ink:#e5eef0;--sub:#9db0b7;--line:#30424a;--main:#6cc5d0;--on:#0b2024;--soft:#1f3f45;--warn:#ffcb7d;--warnbg:#43320f;--bad:#ffaaa3;--badbg:#4a2020}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-main,header{max-width:1180px;margin:auto;padding:16px}
+main,header{max-width:1320px;margin:auto;padding:16px}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 h1{font-size:21px;margin:0 auto 0 0}h2{font-size:18px;margin:0 0 12px}
 button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 11px;min-width:0}
@@ -44,7 +44,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 .used{max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:12px}.used td,.used th{padding:6px 8px}.used input{width:90px}.used select{max-width:230px}
 dialog.big{width:min(900px,96vw)}tr.zero td{color:var(--sub)}tr.pick td{background:var(--soft)}.g{background:var(--soft)}.acts{display:flex;gap:6px}.acts button{padding:4px 10px}
 details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form{margin-top:10px}
-</style>
+td.loc{white-space:normal;min-width:110px;word-break:keep-all}</style>
 </head>
 <body>
 <header>
@@ -412,7 +412,7 @@ const cfix=v=>{if(!v.lot)throw new Error("Lot No.를 적어주세요.");if(!(v.v
 function cells(){const q=$("cq").value.trim().toLowerCase();return D.cells.filter(x=>($("cZero").checked||x.vials>0)&&(!q||[x.lot,x.type,x.maker,x.cat,x.loc,x.memo].join(" ").toLowerCase().includes(q))).sort((a,b)=>cmp(a.type,b.type)||cmp(a.lot,b.lot)||cmp(a.stock,b.stock))}
 function renderCells(){const l=cells(),t=D.cells.filter(x=>x.vials>0);
   $("cCount").textContent=`남은 재고: Lot ${new Set(t.map(x=>x.lot)).size}개, ${t.reduce((a,x)=>a+x.vials,0)} vial, 총 ${M6(t.reduce((a,x)=>a+x.vials*x.per,0))} cells`;
-  $("cRows").innerHTML=l.map(x=>`<tr data-id="${esc(x.id)}" class="${x.vials?"":"zero"}"><td class="name">${esc(x.lot)}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td>${esc(x.type)}${x.maker||x.cat?`<small>${esc([x.maker,x.cat].filter(Boolean).join(" "))}</small>`:""}</td><td>${esc(x.stock)}</td><td>${x.vials||'<span class="tag b">0</span>'}</td><td>${M6(x.per)}</td><td>${M6(x.vials*x.per)}</td><td>${x.via==null?"":esc(x.via)+"%"}</td><td>${esc(x.loc)}</td><td><div class="acts">${x.vials?'<button data-a="use">사용</button>':""}<button data-a="log">이력</button><button data-a="edit">수정</button><button data-a="del" class="danger">삭제</button></div></td></tr>`).join("");
+  $("cRows").innerHTML=l.map(x=>`<tr data-id="${esc(x.id)}" class="${x.vials?"":"zero"}"><td class="name">${esc(x.lot)}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td>${esc(x.type)}${x.maker||x.cat?`<small>${esc([x.maker,x.cat].filter(Boolean).join(" "))}</small>`:""}</td><td>${esc(x.stock)}</td><td>${x.vials||'<span class="tag b">0</span>'}</td><td>${M6(x.per)}</td><td>${M6(x.vials*x.per)}</td><td>${x.via==null?"":esc(x.via)+"%"}</td><td class="loc">${esc(x.loc)}</td><td><div class="acts">${x.vials?'<button data-a="use">사용</button>':""}<button data-a="log">이력</button><button data-a="edit">수정</button><button data-a="del" class="danger">삭제</button></div></td></tr>`).join("");
   $("cNone").hidden=!!l.length;$("cNone").textContent=D.cells.length?"조건에 맞는 세포가 없습니다.":"아직 세포가 없습니다. '세포 stock 추가'로 시작하세요."}
 $("cq").oninput=$("cZero").onchange=renderCells;
 $("cAdd").onclick=()=>form("세포 stock 추가",CELL({}),v=>{cfix(v);return commit(d=>{d.cells.push({id:uid(),...v})},`세포 추가: ${v.lot} ${v.vials} vial`)});
