@@ -72,8 +72,8 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
     <div class="bar">
       <button id="pUse" class="primary">선택한 검체 사용</button><button id="pClear">선택 해제</button>
       <span style="flex:1"></span>
-      <button id="pImp">재고 파일 가져오기</button><button id="pExp">CSV 내보내기</button><button id="pAdd">검체 추가</button>
-      <input id="pFile" type="file" accept=".json,application/json" hidden>
+      <button id="pImp">재고 파일 가져오기</button><button id="iImp">이니셜 불러오기</button><button id="pExp">Excel 내보내기</button><button id="pAdd">검체 추가</button>
+      <input id="iFile" type="file" accept=".json,application/json" hidden><input id="pFile" type="file" accept=".json,application/json" hidden>
     </div>
     <details><summary id="needText"></summary><div class="card"><div class="form" id="setF"></div><div class="foot"><button id="setSave" class="primary">조건 저장</button></div></div></details>
     <div class="bar">
@@ -82,11 +82,11 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
       <select id="pSt" aria-label="상태"><option value="">모든 상태</option><option value="ok">충분</option><option value="low">부족</option><option value="zero">재고 없음</option></select>
       <select id="pSort" aria-label="정렬"><option value="key">검체 번호순</option><option value="more">잔여량 많은 순</option><option value="less">잔여량 적은 순</option><option value="drawn">채혈일순</option></select>
     </div>
-    <p id="pCount" class="hint"></p>
+    <p id="pCount" class="hint"></p><p id="iInfo" class="hint"></p>
     <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="pAll" aria-label="보이는 검체 모두 선택"></th><th>검체 번호</th><th>질환</th><th>채혈일</th><th>출처</th><th>잔여량</th><th>남은 vial</th><th>가능 well</th><th>상태</th><th></th></tr></thead><tbody id="pRows"></tbody></table><div id="pNone" class="empty"></div></div>
   </section>
   <section id="vList" hidden>
-    <div class="bar"><button id="add" class="primary">시약 추가</button><span style="flex:1"></span><button id="imp">CSV 가져오기</button><button id="exp">CSV 내보내기</button><input id="file" type="file" accept=".csv,text/csv" hidden></div>
+    <div class="bar"><button id="add" class="primary">시약 추가</button><span style="flex:1"></span><button id="imp">CSV 가져오기</button><button id="tpl">CSV 양식 받기</button><button id="exp">Excel 내보내기</button><input id="file" type="file" accept=".csv,text/csv" hidden></div>
     <div class="bar">
       <input id="q" type="search" placeholder="이름, 제조사, Cat. No., Lot, 위치, 메모 검색" aria-label="검색">
       <select id="fType" aria-label="종류"></select>
@@ -102,7 +102,7 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
     <div class="card" style="overflow-x:auto"><div id="grid"></div><div id="noBox" class="empty">박스가 입력된 시약이 없습니다. 시약을 추가할 때 박스 이름을 적어주세요.</div></div>
   </section>
   <section id="vLog" hidden>
-    <div class="bar"><input id="lq" type="search" placeholder="실험명, 검체 번호, 시약명 검색" aria-label="검색"><button id="lExp">CSV 내보내기</button></div>
+    <div class="bar"><input id="lq" type="search" placeholder="실험명, 검체 번호, 시약명 검색" aria-label="검색"><button id="lExp">Excel 내보내기</button></div>
     <p id="lCount" class="hint"></p>
     <div class="card scroll"><table><thead><tr><th>날짜</th><th>구분</th><th>대상</th><th>양</th><th>실험 / 메모</th><th></th></tr></thead><tbody id="lRows"></tbody></table><div id="lNone" class="empty">아직 사용 기록이 없습니다.</div></div>
   </section>
@@ -124,7 +124,7 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
 </form></dialog>
 <dialog id="sDlg" class="big"><h2 id="sTitle"></h2><p id="sInfo" class="hint"></p>
   <div class="used"><table><thead><tr><th>vial</th><th>상태</th><th>부피 (µL)</th><th>남은 양 (µL)</th><th>해동</th><th>사용일</th><th>메모</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div>
-  <div class="foot"><button type="button" id="sDel" class="danger">검체 삭제</button><button type="button" id="sDate">채혈일 수정</button><button type="button" id="vAdd">vial 추가</button><button type="button" data-close>닫기</button><button type="button" id="sUse" class="primary">사용</button></div>
+  <div class="foot"><button type="button" id="sDel" class="danger">검체 삭제</button><button type="button" id="sIni">이니셜 수정</button><button type="button" id="sDate">채혈일 수정</button><button type="button" id="vAdd">vial 추가</button><button type="button" data-close>닫기</button><button type="button" id="sUse" class="primary">사용</button></div>
 </dialog>
 <dialog id="fDlg"><form id="fF"><h2 id="fTitle"></h2><div class="form" id="fFields"></div><p id="fErr" class="danger" role="alert"></p><div class="foot"><button type="button" data-close>취소</button><button class="primary" id="fSave">저장</button></div></form></dialog>
 <script>
@@ -287,6 +287,18 @@ $("fF").onsubmit=async e=>{e.preventDefault();if(busy)return;const v={};
   formDone.fields.forEach(([k,,y])=>{const t=$("fF").elements[k].value.trim();v[k]=y==="number"?num(t):t});
   try{if(await formDone.done(v)){$("fDlg").close();if($("sDlg").open)openSample(cur)}else $("fErr").textContent=$("msg").textContent}catch(x){$("fErr").textContent=x.message}};
 
+/* ---- 이니셜: 이 브라우저에만 저장. D(깃허브로 보내는 데이터), 저장 메시지, CSV에는 절대 넣지 않음 ---- */
+const IKEY="inventory-initials-local";let INI=loadIni();
+function loadIni(){try{const v=JSON.parse(localStorage.getItem(IKEY));return new Map(Object.entries(v||{}))}catch(e){return new Map()}}
+function saveIni(m){try{localStorage.setItem(IKEY,JSON.stringify(Object.fromEntries(m)))}catch(e){throw new Error("이 브라우저에 저장할 수 없습니다. 시크릿 창이나 브라우저 저장 설정을 확인해주세요.")}INI=m}
+const ini=k=>INI.get(k)||"";
+$("iImp").onclick=()=>$("iFile").click();
+$("iFile").onchange=async()=>{const f=$("iFile").files[0];$("iFile").value="";if(!f)return;let j;try{j=JSON.parse(await f.text()).initials}catch(e){}
+  if(!j||typeof j!=="object"||Array.isArray(j)||!Object.values(j).every(v=>typeof v==="string"))return say("이니셜 파일이 아닙니다.",true);
+  const l=Object.entries(j).filter(([k,v])=>v&&D.samples.some(s=>s.key===k));if(!l.length)return say("목록에 있는 검체와 맞는 이니셜이 없습니다.",true);
+  try{saveIni(new Map([...INI,...l]))}catch(e){return say(e.message,true)}
+  renderPlasma();say(`이니셜 ${l.length}명을 이 브라우저에만 저장했습니다. GitHub에는 보내지 않았습니다.`)};
+
 /* ---- Plasma ---- */
 const ST=["미사용","사용 중","사용완료 (폐기)","재분주함"];
 let picked=new Set(),cur=null,plan=[];
@@ -302,18 +314,19 @@ $("setF").innerHTML=SET.map(([k,t])=>`<label>${t}<input id="set_${k}" type="numb
 $("setSave").onclick=()=>{const v={};for(const[k,t]of SET){v[k]=num($("set_"+k).value);if(v[k]===null||(k!=="extra"&&!(v[k]>0)))return say(t+" 값을 확인해주세요.",true)}commit(d=>{d.settings=v},"다음 실험 조건 변경")};
 function shown(){
   const q=$("pq").value.trim().toLowerCase(),a=$("pSrc").value,b=$("pDx").value,c=$("pSt").value,o=$("pSort").value;
-  const l=D.samples.filter(s=>(!a||s.src===a)&&(!b||s.dx===b)&&(!c||pst(s)===c)&&(!q||[s.key,s.name,s.dx,s.src,s.drawn,s.loc,s.memo,...s.vials.map(v=>v.memo)].join(" ").toLowerCase().includes(q)));
+  const l=D.samples.filter(s=>(!a||s.src===a)&&(!b||s.dx===b)&&(!c||pst(s)===c)&&(!q||[s.key,ini(s.key),s.name,s.dx,s.src,s.drawn,s.loc,s.memo,...s.vials.map(v=>v.memo)].join(" ").toLowerCase().includes(q)));
   return l.sort((x,y)=>o==="more"?total(y)-total(x):o==="less"?total(x)-total(y):o==="drawn"?cmp(x.drawn||"9999",y.drawn||"9999")||cmp(x.key,y.key):cmp(x.key,y.key));
 }
 function renderPlasma(){
-  const u=k=>[...new Set(D.samples.map(s=>s[k]).filter(Boolean))].sort(cmp).map(t=>[t,t]);
-  options($("pSrc"),u("src"),"모든 출처");options($("pDx"),u("dx"),"모든 질환");
+  const u=(k,l)=>[...new Set(l.map(s=>s[k]).filter(Boolean))].sort(cmp).map(t=>[t,t]);
+  options($("pSrc"),u("src",D.samples),"모든 출처");const src=$("pSrc").value;options($("pDx"),u("dx",D.samples.filter(s=>!src||s.src===src)),"모든 질환");
   picked=new Set([...picked].filter(k=>D.samples.some(s=>s.key===k)));
   SET.forEach(([k])=>{if(document.activeElement!==$("set_"+k))$("set_"+k).value=D.settings[k]});
   $("needText").textContent=`다음 실험 기준: 검체당 ${D.settings.donors*D.settings.wells} well, 원액 ${ul(need({}))} µL / 1:1 희석액 ${ul(need({dil:1}))} µL (눌러서 변경)`;
   const l=shown(),c=k=>D.samples.filter(s=>pst(s)===k).length;
   $("pCount").textContent=`전체 ${D.samples.length}명 중 ${l.length}명 표시, 충분 ${c("ok")}, 부족 ${c("low")}, 재고 없음 ${c("zero")}${picked.size?`. 선택 ${picked.size}명`:""}`;
-  $("pRows").innerHTML=l.map(s=>{const t=total(s);return`<tr data-key="${esc(s.key)}" class="${picked.has(s.key)?"pick":t?"":"zero"}"><td><input type="checkbox" ${picked.has(s.key)?"checked":""} aria-label="${esc(s.key)} 선택"></td><td class="name">${esc(s.key)}${s.name?`<small>${esc(s.name)}</small>`:""}${s.memo?`<small class="danger">${esc(s.memo)}</small>`:""}</td><td>${esc(s.dx)}</td><td>${esc(s.drawn)}</td><td>${esc(s.src)}</td><td>${(+(t/1000).toFixed(3))} mL<small>${s.dil?"1:1 희석액":"원액"}</small></td><td>${s.vials.filter(v=>avail(v)>0).length}</td><td>${Math.floor(t/perWell(s)+1e-9)}</td><td>${PT[pst(s)]}</td><td><div class="acts"><button data-a="use">사용</button><button data-a="open">vial 보기</button></div></td></tr>`}).join("");
+  $("iInfo").textContent=INI.size?`이니셜 ${INI.size}명은 이 브라우저에만 저장되어 있습니다. 연결을 끊으면 함께 지워집니다.`:"";
+  $("pRows").innerHTML=l.map(s=>{const t=total(s);return`<tr data-key="${esc(s.key)}" class="${picked.has(s.key)?"pick":t?"":"zero"}"><td><input type="checkbox" ${picked.has(s.key)?"checked":""} aria-label="${esc(s.key)} 선택"></td><td class="name">${esc(s.key)}${ini(s.key)?` <span class="tag g">${esc(ini(s.key))}</span>`:""}${s.name?`<small>${esc(s.name)}</small>`:""}${s.memo?`<small class="danger">${esc(s.memo)}</small>`:""}</td><td>${esc(s.dx)}</td><td>${esc(s.drawn)}</td><td>${esc(s.src)}</td><td>${(+(t/1000).toFixed(3))} mL<small>${s.dil?"1:1 희석액":"원액"}</small></td><td>${s.vials.filter(v=>avail(v)>0).length}</td><td>${Math.floor(t/perWell(s)+1e-9)}</td><td>${PT[pst(s)]}</td><td><div class="acts"><button data-a="use">사용</button><button data-a="open">vial 보기</button></div></td></tr>`}).join("");
   $("pAll").checked=l.length>0&&l.every(s=>picked.has(s.key));
   $("pNone").hidden=!!l.length;$("pNone").textContent=D.samples.length?"조건에 맞는 검체가 없습니다.":"아직 검체가 없습니다. '재고 파일 가져오기'나 '검체 추가'로 시작하세요.";
 }
@@ -334,7 +347,7 @@ function makePlan(){const f=$("useF").elements,w=num(f.wells.value)||0,short=[];
   $("useErr").textContent=short.length?"양이 모자란 검체: "+short.join(", "):"";drawPlan()}
 function drawPlan(){
   $("useHint").textContent=`검체당 사용량 = well 수 × ${D.settings.ml} mL × ${D.settings.conc}% + 여유 ${D.settings.extra}%. 1:1 희석액은 2배로 계산합니다. vial과 사용량은 직접 고칠 수 있습니다.`;
-  $("useRows").innerHTML=plan.map((p,i)=>{const s=D.samples.find(x=>x.key===p.key);return`<tr data-i="${i}"><td>${esc(p.key)}<small>${esc(s.dx)}${s.dil?", 1:1 희석액":", 원액"}</small>${s.drawn?`<small>채혈 ${esc(s.drawn)}</small>`:""}${s.memo?`<small class="danger">${esc(s.memo)}</small>`:""}</td><td><select aria-label="vial">${s.vials.filter(v=>avail(v)>0).map(v=>`<option value="${v.n}" ${v.n===p.n?"selected":""}>${v.n}번, ${ul(avail(v))} µL, 해동 ${v.thaw||0}회</option>`).join("")}</select></td><td><input type="number" min="0" step="any" value="${p.amt}" aria-label="사용량"></td><td class="after"></td><td><button type="button" class="danger">빼기</button></td></tr>`}).join("");
+  $("useRows").innerHTML=plan.map((p,i)=>{const s=D.samples.find(x=>x.key===p.key);return`<tr data-i="${i}"><td>${esc(p.key)}${ini(p.key)?` <span class="tag g">${esc(ini(p.key))}</span>`:""}<small>${esc(s.dx)}${s.dil?", 1:1 희석액":", 원액"}</small>${s.drawn?`<small>채혈 ${esc(s.drawn)}</small>`:""}${s.memo?`<small class="danger">${esc(s.memo)}</small>`:""}</td><td><select aria-label="vial">${s.vials.filter(v=>avail(v)>0).map(v=>`<option value="${v.n}" ${v.n===p.n?"selected":""}>${v.n}번, ${ul(avail(v))} µL, 해동 ${v.thaw||0}회</option>`).join("")}</select></td><td><input type="number" min="0" step="any" value="${p.amt}" aria-label="사용량"></td><td class="after"></td><td><button type="button" class="danger">빼기</button></td></tr>`}).join("");
   after();
 }
 function after(){[...$("useRows").children].forEach(tr=>{const p=plan[tr.dataset.i],v=D.samples.find(s=>s.key===p.key).vials.find(v=>v.n===p.n),l=avail(v)-(p.amt||0);tr.querySelector(".after").innerHTML=l<-1e-6?'<span class="tag b">초과</span>':ul(Math.max(0,l))+" µL"})}
@@ -353,13 +366,14 @@ $("useF").onsubmit=async e=>{e.preventDefault();if(busy)return;const f=$("useF")
     d.log.push({id:uid(),date,kind:"Plasma",op:"사용",ref:p.key,vial:p.n,name:`${p.key} (${s.dx||""})`,amt:p.amt,unit:"µL",exp,memo,drop:drop&&left>0?left:0,before,after:snap(v)})}},`Plasma 사용: ${exp} (${new Set(rows.map(p=>p.key)).size}명)`);
   if(ok){picked.clear();$("useDlg").close();if($("sDlg").open)$("sDlg").close();render()}else $("useErr").textContent=$("msg").textContent};
 function openSample(k){cur=k;const s=D.samples.find(x=>x.key===k);if(!s){$("sDlg").close();return}
-  $("sTitle").textContent=k+(s.name?` (${s.name})`:"");$("sInfo").textContent=[s.dx,s.drawn&&"채혈일 "+s.drawn,s.src,s.dil?"PBS 1:1 희석액":"원액",s.loc&&"보관: "+s.loc,`총 ${+(total(s)/1000).toFixed(3)} mL`,s.memo].filter(Boolean).join(" · ");
+  $("sTitle").textContent=k+(s.name?` (${s.name})`:"");$("sInfo").textContent=[ini(k)&&"이니셜 "+ini(k),s.dx,s.drawn&&"채혈일 "+s.drawn,s.src,s.dil?"PBS 1:1 희석액":"원액",s.loc&&"보관: "+s.loc,`총 ${+(total(s)/1000).toFixed(3)} mL`,s.memo].filter(Boolean).join(" · ");
   $("vRows").innerHTML=s.vials.map(v=>`<tr data-n="${v.n}" class="${avail(v)?"":"zero"}"><td>${v.n}${v.from?`<small>${v.from}번에서 나눔</small>`:""}</td><td>${esc(v.st)}</td><td>${v.vol??"모름"}</td><td>${ul(avail(v))}</td><td>${v.thaw||0}회</td><td>${esc(v.used)}</td><td class="name">${esc(v.memo)}</td><td><button type="button">수정</button></td></tr>`).join("");
   $("sUse").hidden=total(s)<=0;if(!$("sDlg").open)$("sDlg").showModal()}
 $("sUse").onclick=()=>openUse([cur]);
 const VF=v=>[["st","상태",ST,v.st],["vol","부피 (µL)","number",v.vol??""],["left","남은 양 (µL, 사용 중일 때)","number",v.left??""],["thaw","해동 횟수","number",v.thaw||0],["used","사용일","date",v.used||""],["memo","메모","text",v.memo||""]];
 const vfix=v=>{if(v.st==="사용 중"&&v.left===null)throw new Error("'사용 중'이면 남은 양을 적어주세요.");if(v.st==="미사용"&&v.vol===null)throw new Error("'미사용'이면 부피를 적어주세요.");if(v.st!=="사용 중")v.left=null;return v};
 $("vRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const n=+b.closest("tr").dataset.n,k=cur,v=D.samples.find(s=>s.key===k).vials.find(v=>v.n===n);form(`${k} ${n}번 vial 수정`,VF(v),x=>{vfix(x);return commit(d=>{const s=d.samples.find(s=>s.key===k);Object.assign(s.vials.find(v=>v.n===n),x)},`vial 수정: ${k} ${n}번`)})};
+$("sIni").onclick=()=>{const k=cur;form(`${k} 이니셜 (이 브라우저에만 저장)`,[["i","이니셜","text",ini(k)]],v=>{const m=new Map(INI);v.i?m.set(k,v.i):m.delete(k);saveIni(m);renderPlasma();return true})};
 $("sDate").onclick=()=>{const k=cur;form(`${k} 채혈일 수정`,[["drawn","채혈일","date",D.samples.find(s=>s.key===k).drawn||""]],v=>commit(d=>{d.samples.find(s=>s.key===k).drawn=v.drawn},"채혈일 수정: "+k))};
 $("vAdd").onclick=()=>{const k=cur;form(`${k} vial 추가`,[["cnt","vial 개수","number",1],["vol","vial당 부피 (µL)","number",""],["from","원 vial 번호 (나눈 경우)","number",""],["thaw","해동 횟수","number",0],["memo","메모","text",""]],v=>{if(!(v.cnt>=1&&v.cnt<=100&&v.cnt%1===0)||!(v.vol>0))throw new Error("개수(1~100)와 부피를 확인해주세요.");return commit(d=>addV(d.samples.find(s=>s.key===k),v),`vial 추가: ${k} ${v.cnt}개`)})};
 function addV(s,v){let n=Math.max(0,...s.vials.map(x=>x.n));for(let i=0;i<v.cnt;i++)s.vials.push({n:++n,vol:v.vol,st:"미사용",thaw:v.thaw||0,...(v.from?{from:v.from}:{}),...(v.memo?{memo:v.memo}:{})})}
@@ -377,7 +391,14 @@ $("pFile").onchange=async()=>{const f=$("pFile").files[0];$("pFile").value="";if
   const what=[add.length&&`새 검체 ${add.length}명(vial ${add.reduce((a,s)=>a+s.vials.length,0)}개) 추가`,dates.length&&`기존 검체 ${dates.length}명의 채혈일 입력`].filter(Boolean).join(", ");
   if(!confirm(what+"을 진행할까요? 기존 vial과 사용 기록은 바뀌지 않습니다."))return;
   if(await commit(d=>{const h=new Map(d.samples.map(s=>[s.key,s]));add.forEach(s=>{if(!h.has(s.key))d.samples.push(s)});dates.forEach(s=>{const o=h.get(s.key);if(o&&!o.drawn)o.drawn=s.drawn})},what))say(what+"을 마쳤습니다."+warn)};
-$("pExp").onclick=()=>saveCsv("plasma",[["검체 번호","검체명","질환","채혈일","출처","희석","vial 번호","원 vial 번호","부피 (µL)","상태","남은 양 (µL)","사용일","해동 횟수","메모"],...D.samples.flatMap(s=>s.vials.map(v=>[s.key,s.name,s.dx,s.drawn,s.src,s.dil?"1:1 희석액":"원액",v.n,v.from,v.vol,v.st,avail(v),v.used,v.thaw||0,v.memo]))]);
+$("pExp").onclick=()=>{
+  const l=picked.size?D.samples.filter(s=>picked.has(s.key)).sort((a,b)=>cmp(a.key,b.key)):shown();if(!l.length)return say("내보낼 검체가 없습니다.",true);
+  const f=picked.size?"선택한 검체":[$("pSrc").value,$("pDx").value,$("pSt").selectedOptions[0].value&&$("pSt").selectedOptions[0].text,$("pq").value.trim()].filter(Boolean).join(", ")||"전체 검체";
+  const sub=`${f} ${l.length}명  |  출력일 ${day(0)}  |  충분/부족 기준: 검체당 ${D.settings.donors*D.settings.wells} well (원액 ${ul(need({}))} µL, 1:1 희석액 ${ul(need({dil:1}))} µL)`,S={ok:["충분","ok"],low:["부족","low"],zero:["재고 없음","bad"]};
+  xlsx("plasma_재고",[{name:"검체별 재고",title:"Plasma 재고 현황",sub,cols:[["No.",6],["검체 번호",12],["검체명",24],["질환",14],["채혈일",12],["출처",22],["희석",12],["잔여량 (mL)",12,"ml"],["남은 vial",10],["가능 well",10],["상태",11]],
+    rows:l.map((s,i)=>[i+1,s.key,s.name,s.dx,s.drawn,s.src,s.dil?"PBS 1:1":"원액",total(s)/1000,s.vials.filter(v=>avail(v)>0).length,Math.floor(total(s)/perWell(s)+1e-9),{v:S[pst(s)][0],s:S[pst(s)][1]}])},
+   {name:"vial 목록",title:"Plasma vial 목록",sub:`${f} ${l.length}명  |  출력일 ${day(0)}`,cols:[["검체 번호",12],["질환",14],["채혈일",12],["vial 번호",10],["원 vial 번호",12],["부피 (µL)",11],["상태",17],["남은 양 (µL)",13],["해동 횟수",10],["사용일",12],["메모",38,"left"]],
+    rows:l.flatMap(s=>s.vials.map(v=>[s.key,s.dx,s.drawn,v.n,v.from,v.vol,v.st,avail(v),v.thaw||0,v.used,v.memo]))}])};
 
 /* ---- 사용 기록 ---- */
 function logs(){const q=$("lq").value.trim().toLowerCase();return D.log.map((l,i)=>[l,i]).filter(([l])=>!q||[l.date,l.name,l.exp,l.memo,l.kind].join(" ").toLowerCase().includes(q)).sort((a,b)=>cmp(b[0].date,a[0].date)||b[1]-a[1]).map(x=>x[0])}
@@ -389,21 +410,51 @@ $("lRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=
     if(l.kind==="Plasma"){const s=d.samples.find(s=>s.key===l.ref),v=s&&s.vials.find(v=>v.n===l.vial);if(!v||JSON.stringify(snap(v))!==JSON.stringify(l.after))throw new Error(late);Object.assign(v,l.before)}
     else{const i=d.items.find(i=>i.id===l.ref);if(!i||(num(i.qty)||0)!==l.after)throw new Error(late);i.qty=l.before}
     d.log=d.log.filter(l=>l.id!==id)},"사용 기록 취소: "+x.name)};
-$("lExp").onclick=()=>saveCsv("usage",[["날짜","구분","내용","대상","vial 번호","양","단위","실험","메모","폐기 (µL)"],...logs().map(l=>[l.date,l.kind,l.op,l.name,l.vial,l.amt,l.unit,l.exp,l.memo,l.drop||""])]);
+$("lExp").onclick=()=>{const l=logs().reverse();if(!l.length)return say("내보낼 사용 기록이 없습니다.",true);const q=$("lq").value.trim(),smp=new Map(D.samples.map(s=>[s.key,s]));
+  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["검체 번호 / 시약명",22],["질환",13],["채혈일",12],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["메모",28,"left"]],
+    rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",x.vial,x.amt,x.unit,p?x.after.left||0:x.after,[x.memo,x.drop?`남은 ${x.drop} µL 폐기`:""].filter(Boolean).join(" / ")]})}])};
 
 /* ---- CSV ---- */
 function saveCsv(name,rows){
   const c=v=>{v=String(v??"");return/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(c).join(",")).join("\r\n")],{type:"text/csv"}));a.download=`${name}_${day(0)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
 }
-$("exp").onclick=()=>{const k=Object.keys(CSV);saveCsv("reagents",[k.map(x=>CSV[x]),...items.map(i=>k.map(x=>i[x]))])};
+$("tpl").onclick=()=>{const k=Object.keys(CSV);saveCsv("reagents",[k.map(x=>CSV[x]),...items.map(i=>k.map(x=>i[x]))])};
+$("exp").onclick=()=>{if(!items.length)return say("내보낼 시약이 없습니다.",true);const l=[...items].sort((a,b)=>cmp(a.name,b.name));
+  xlsx("시약_재고",[{name:"시약 재고",title:"시약 재고 현황",sub:`전체 ${l.length}개  |  출력일 ${day(0)}`,cols:[["No.",6],["시약명",28,"left"],["종류",10],["제조사",16],["Cat. No.",14],["Lot No.",14],["보관 위치",24],["수량",9],["단위",8],["입고일",12],["유효기한",12],["상태",13],["메모",26,"left"]],
+    rows:l.map((x,i)=>{const t=state(x);return[i+1,x.name,x.type,x.maker,x.cat,x.lot,loc(x),x.qty??0,x.unit,x.received,x.expiry,t.length?{v:t.map(k=>({low:"부족",soon:"만료 임박",exp:"만료됨"})[k]).join(", "),s:t.includes("exp")?"bad":"low"}:{v:"정상",s:"ok"},x.memo]})}])};
+/* ---- Excel(.xlsx) 만들기: 외부 라이브러리 없이 직접 작성 ---- */
+const XS={title:1,sub:2,head:3,mid:4,left:5,int:6,ml:7,ok:8,low:9,bad:10};
+function xlsx(name,sheets){
+  const X=t=>String(t??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+  const col=i=>(i>25?String.fromCharCode(64+Math.floor(i/26)):"")+String.fromCharCode(65+i%26),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',M='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const cell=(v,c,r,st)=>{if(v&&typeof v==="object"){st=XS[v.s];v=v.v}const a=col(c)+r;return v===null||v===undefined||v===""?`<c r="${a}" s="${st}"/>`:typeof v==="number"?`<c r="${a}" s="${st}"><v>${v}</v></c>`:`<c r="${a}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`};
+  const ws=sheets.map((s,k)=>{const n=s.cols.length,e=col(n-1),last=s.rows.length+4;
+    return H+`<worksheet ${M}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${e}${last}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"${k?"":' tabSelected="1"'}><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${s.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c[1]}" customWidth="1"/>`).join("")}</cols><sheetData><row r="1" ht="28" customHeight="1">${cell(s.title,0,1,1)}</row><row r="2" ht="18" customHeight="1">${cell(s.sub,0,2,2)}</row><row r="3" ht="6" customHeight="1"/><row r="4" ht="24" customHeight="1">${s.cols.map((c,i)=>cell(c[0],i,4,3)).join("")}</row>`+
+    s.rows.map((r,j)=>{const lines=Math.max(1,...r.map((v,i)=>{const t=String(v&&typeof v==="object"?v.v:v??"");return Math.ceil([...t].reduce((a,c)=>a+(c>"\u2e80"?1.8:1),0)/(s.cols[i][1]-1)-.01)}));return`<row r="${j+5}" ht="${lines>1?lines*14+4:18}" customHeight="1">${r.map((v,i)=>cell(v,i,j+5,s.cols[i][2]?XS[s.cols[i][2]]:Number.isInteger(v)?XS.int:XS.mid)).join("")}</row>`}).join("")+
+    `</sheetData><autoFilter ref="A4:${e}${last}"/><mergeCells count="2"><mergeCell ref="A1:${e}1"/><mergeCell ref="A2:${e}2"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;9&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`});
+  const F=(x,sz,c)=>`<font>${x}<sz val="${sz}"/><color rgb="FF${c}"/><name val="맑은 고딕"/><family val="2"/><charset val="129"/></font>`,fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`,side=(n,t,c)=>`<${n} style="${t}"><color rgb="FF${c}"/></${n}>`,xf=(f,l,b,h,nf,w)=>`<xf numFmtId="${nf||0}" fontId="${f}" fillId="${l}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"${w?' wrapText="1"':""}/></xf>`;
+  const styles=H+`<styleSheet ${M}><numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts><fonts count="7">${F("",10,"222222")}${F("<b/>",16,"1F4E5F")}${F("",9,"595959")}${F("<b/>",10,"FFFFFF")}${F("<b/>",10,"1E6B45")}${F("<b/>",10,"8A5200")}${F("<b/>",10,"A92A2A")}</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("2F6B7C")}${fill("E3F2E9")}${fill("FFF0D6")}${fill("FBE3E1")}</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>${["left","right","top","bottom"].map(n=>side(n,"thin","A6B4BA")).join("")}<diagonal/></border><border>${side("left","thin","FFFFFF")}${side("right","thin","FFFFFF")}${side("top","medium","1F4E5F")}${side("bottom","medium","1F4E5F")}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11">${[xf(0,0,0,"general"),xf(1,0,0,"left"),xf(2,0,0,"left"),xf(3,2,2,"center",0,1),xf(0,0,1,"center",0,1),xf(0,0,1,"left",0,1),xf(0,0,1,"center",3),xf(0,0,1,"center",164),xf(4,3,1,"center"),xf(5,4,1,"center",0,1),xf(6,5,1,"center",0,1)].join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const files=[["[Content_Types].xml",H+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${ws.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+   ["_rels/.rels",H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+   ["xl/workbook.xml",H+`<workbook ${M} xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${X(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames>${sheets.map((s,i)=>`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${X(s.name)}'!$A$4:$${col(s.cols.length-1)}$${s.rows.length+4}</definedName>`).join("")}${sheets.map((s,i)=>`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${X(s.name)}'!$4:$4</definedName>`).join("")}</definedNames></workbook>`],
+   ["xl/_rels/workbook.xml.rels",H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${ws.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${ws.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+   ["xl/styles.xml",styles],...ws.map((w,i)=>[`xl/worksheets/sheet${i+1}.xml`,w])];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([zip(files)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=`${name}_${day(0)}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+}
+function zip(files){ // 압축 없는 표준 ZIP
+  const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return~c>>>0},enc=new TextEncoder(),out=[],dir=[];let off=0,dl=0;
+  for(const[n,t]of files){const nb=enc.encode(n),b=enc.encode(t),h=(sig,extra)=>{const v=new DataView(new ArrayBuffer(sig===0x04034b50?30:46));let p=4;v.setUint32(0,sig,true);if(extra){v.setUint16(p,20,true);p+=2}[20,0x0800,0,0,0x21].forEach(x=>{v.setUint16(p,x,true);p+=2});[crc(b),b.length,b.length].forEach(x=>{v.setUint32(p,x,true);p+=4});v.setUint16(p,nb.length,true);if(extra)v.setUint32(42,off,true);return new Uint8Array(v.buffer)};
+    out.push(h(0x04034b50),nb,b);dir.push(h(0x02014b50,1),nb);dl+=46+nb.length;off+=30+nb.length+b.length}
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,dl,true);e.setUint32(16,off,true);return new Blob([...out,...dir,new Uint8Array(e.buffer)]);
+}
 function parse(t){const R=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){c+=h;i++}else q=false}else c+=h}else if(h==='"')q=true;else if(h===","){r.push(c);c=""}else if(h==="\n"){r.push(c);R.push(r);r=[];c=""}else if(h!=="\r")c+=h}if(c||r.length){r.push(c);R.push(r)}return R.filter(r=>r.some(x=>x.trim()))}
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async()=>{
   const f=$("file").files[0];$("file").value="";if(!f)return;
   const buf=await f.arrayBuffer();let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e){t=new TextDecoder("euc-kr").decode(buf)}
   const[head,...rows]=parse(t.replace(/^\ufeff/,""));const keys=(head||[]).map(h=>Object.keys(CSV).find(k=>CSV[k]===h.trim()||k===h.trim().toLowerCase()));
-  if(!keys.includes("name"))return say("첫 줄에 '시약명' 열이 없습니다. CSV 내보내기로 받은 파일의 제목 줄을 그대로 써주세요.",true);
+  if(!keys.includes("name"))return say("첫 줄에 '시약명' 열이 없습니다. CSV 양식 받기로 받은 파일의 제목 줄을 그대로 써주세요.",true);
   const bad=[],add=[];
   rows.forEach((r,n)=>{const o={};keys.forEach((k,i)=>{if(k)o[k]=(r[i]||"").trim()});let err=o.name?"":"시약명 없음";
     for(const k of["qty","min"])if(k in o){o[k]=num(o[k].replace(/,/g,""));if(o[k]!==null&&!(o[k]>=0))err=CSV[k]+" 값 오류"}
@@ -422,7 +473,7 @@ $("login").onsubmit=e=>{
   if(!/^[A-Za-z0-9_]+$/.test(token))return say("토큰에 한글이나 ● 같은 문자가 섞여 있습니다. GitHub에서 토큰 옆 복사 버튼으로 다시 복사해 붙여넣어 주세요.",true);
   connect({owner:$("owner").value.trim(),repo:$("repo").value.trim(),token},$("remember").checked);
 };
-$("logout").onclick=()=>{store(sessionStorage);store(localStorage);location.reload()};
+$("logout").onclick=()=>{if(INI.size&&!confirm("연결을 끊으면 이 브라우저에 저장된 토큰과 이니셜이 지워집니다. 계속할까요?"))return;try{localStorage.removeItem(IKEY)}catch(e){}store(sessionStorage);store(localStorage);location.reload()};
 const saved=recall();if(saved){$("owner").value=saved.owner;$("repo").value=saved.repo;connect(saved,false)}
 </script>
 </body>
