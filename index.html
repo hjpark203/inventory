@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>시료 재고관리</title>
+<style>
+:root{--bg:#f3f6f7;--card:#fff;--ink:#17262c;--sub:#586a72;--line:#d5dee2;--main:#0f6673;--on:#fff;--soft:#dceef0;--warn:#8a5200;--warnbg:#fff0d6;--bad:#a92a2a;--badbg:#fde5e3}
+@media(prefers-color-scheme:dark){:root{--bg:#10191d;--card:#18252a;--ink:#e5eef0;--sub:#9db0b7;--line:#30424a;--main:#6cc5d0;--on:#0b2024;--soft:#1f3f45;--warn:#ffcb7d;--warnbg:#43320f;--bad:#ffaaa3;--badbg:#4a2020}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main,header{max-width:1180px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:21px;margin:0 auto 0 0}h2{font-size:18px;margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 11px;min-width:0}
+button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--main)}button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.primary{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600}
+.danger{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+#login{max-width:480px;margin:5vh auto}
+label{display:block;font-size:13px;color:var(--sub)}label input:not([type=checkbox]),label select,label textarea{display:block;width:100%;margin-top:3px;color:var(--ink);font-size:15px}
+#login label{margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}.bar input[type=search]{flex:1 1 220px}
+.tabs button[aria-pressed=true]{background:var(--soft);border-color:var(--main);font-weight:600}
+.scroll{overflow-x:auto;padding:0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--sub);font-weight:600}td.name{white-space:normal;min-width:170px;overflow-wrap:anywhere}td small{color:var(--sub);display:block}
+tr:last-child td{border-bottom:0}
+.qty{font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}.qty button{padding:2px 9px}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:13px;margin-right:4px}.w{background:var(--warnbg);color:var(--warn)}.b{background:var(--badbg);color:var(--bad)}
+#msg{padding:10px 14px;border-radius:8px;margin-bottom:12px;background:var(--soft)}#msg.b{background:var(--badbg)}
+.empty{padding:40px 16px;text-align:center;color:var(--sub)}
+#grid{display:grid;gap:4px;min-width:680px}#grid>*{font-size:12px;text-align:center}
+#grid button{height:52px;padding:3px;overflow:hidden;white-space:normal;line-height:1.25;overflow-wrap:anywhere}#grid .full{background:var(--soft);border-color:var(--main)}#grid .dup{background:var(--badbg);border-color:var(--bad)}
+#grid span{align-self:center;color:var(--sub)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:min(620px,94vw);padding:20px}dialog::backdrop{background:#0008}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}.wide{grid-column:1/-1}
+.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}.foot .danger{margin-right:auto}
+.hint{font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <h1>시료 재고관리</h1>
+  <span id="status" class="hint" role="status"></span>
+  <button id="logout" hidden>연결 끊기</button>
+</header>
+<main>
+<div id="msg" role="alert" hidden></div>
+<form id="login" class="card">
+  <h2>내 저장소 연결</h2>
+  <label>GitHub 사용자 이름<input id="owner" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+  <label>데이터 저장소 이름 (비공개)<input id="repo" required value="inventory-data" autocapitalize="off" spellcheck="false"></label>
+  <label>토큰<input id="token" type="password" required autocomplete="off"></label>
+  <label><input id="remember" type="checkbox"> 이 기기에서 토큰 기억하기 (개인 기기에서만)</label>
+  <button class="primary" id="connect">연결</button>
+  <p class="hint">체크하지 않으면 탭을 닫을 때 토큰이 지워집니다. 토큰은 GitHub API로만 전송됩니다.</p>
+</form>
+<div id="app" hidden>
+  <div class="bar tabs">
+    <button id="tList" aria-pressed="true">목록</button><button id="tBox" aria-pressed="false">박스 배치도</button>
+    <span style="flex:1"></span>
+    <button id="reload">새로고침</button><button id="imp">CSV 가져오기</button><button id="exp">CSV 내보내기</button>
+    <button id="add" class="primary">시료 추가</button>
+    <input id="file" type="file" accept=".csv,text/csv" hidden>
+  </div>
+  <section id="vList">
+    <div class="bar">
+      <input id="q" type="search" placeholder="이름, Lot, 위치, 메모 검색" aria-label="검색">
+      <select id="fType" aria-label="종류"></select>
+      <select id="fState" aria-label="상태"><option value="">모든 상태</option><option value="low">부족</option><option value="soon">30일 내 만료</option><option value="exp">만료됨</option></select>
+      <select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="expiry">유효기한순</option><option value="received">최근 입고순</option><option value="loc">위치순</option></select>
+    </div>
+    <p id="count" class="hint"></p>
+    <div class="card scroll"><table><thead><tr><th>시료</th><th>종류</th><th>위치</th><th>수량</th><th>유효기한</th><th>상태</th><th></th></tr></thead><tbody id="rows"></tbody></table><div id="none" class="empty"></div></div>
+  </section>
+  <section id="vBox" hidden>
+    <div class="bar"><select id="boxSel" aria-label="박스"></select><select id="size" aria-label="박스 크기"><option value="9">9 × 9</option><option value="10">10 × 10</option></select><span class="hint">빈 칸을 누르면 그 위치에 시료를 추가합니다.</span></div>
+    <div id="off" class="hint"></div>
+    <div class="card" style="overflow-x:auto"><div id="grid"></div><div id="noBox" class="empty">박스가 입력된 시료가 없습니다. 시료를 추가할 때 박스 이름을 적어주세요.</div></div>
+  </section>
+</div>
+</main>
+<dialog id="dlg"><form id="edit">
+  <h2 id="dTitle"></h2><div class="form" id="fields"></div><p id="dErr" class="danger" role="alert"></p>
+  <div class="foot"><button type="button" id="del" class="danger">삭제</button><button type="button" id="cancel">취소</button><button class="primary" id="save">저장</button></div>
+</form></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const FILE="inventory.json", KEY="inventory-conn";
+const F=[["name","시료명"],["type","종류"],["lot","Lot 번호"],["freezer","냉동고/냉장고"],["rack","랙"],["box","박스"],["pos","칸 (예: A1)"],["qty","수량","number"],["unit","단위"],["min","부족 기준 수량","number"],["received","입고일","date"],["expiry","유효기한","date"],["memo","메모"]];
+const CSV={id:"ID",name:"시료명",type:"종류",lot:"Lot 번호",freezer:"냉동고",rack:"랙",box:"박스",pos:"칸",qty:"수량",unit:"단위",min:"부족 기준",received:"입고일",expiry:"유효기한",memo:"메모"};
+let conn=null, items=[], sha=null, editing=null, busy=false;
+
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+function store(area,val){try{val===undefined?area.removeItem(KEY):area.setItem(KEY,JSON.stringify(val))}catch(e){}}
+function recall(){for(const n of["sessionStorage","localStorage"]){try{const v=JSON.parse(window[n].getItem(KEY));if(v&&v.token)return v}catch(e){}}return null}
+function say(t,bad){$("msg").textContent=t||"";$("msg").className=bad?"b":"";$("msg").hidden=!t}
+function setBusy(b,t){busy=b;$("status").textContent=t||"";document.querySelectorAll("#app button,#save,#del,#connect").forEach(x=>x.disabled=b)}
+
+/* ---- GitHub ---- */
+const root=()=>`https://api.github.com/repos/${encodeURIComponent(conn.owner)}/${encodeURIComponent(conn.repo)}`;
+let blocked=false;document.addEventListener("securitypolicyviolation",e=>{if(String(e.blockedURI).includes("api.github.com"))blocked=true});
+// 연결 실패 원인 구분: 토큰 없이 단순 요청을 보내 네트워크 차단인지 확인
+async function why(){
+  await new Promise(r=>setTimeout(r,50));
+  if(blocked||window.top!==window.self)return "[원인 A] 미리보기 화면에서는 GitHub 연결이 막힙니다. 크롬이나 엣지 주소창에 내 사이트 주소(https://아이디.github.io/저장소이름/)를 직접 입력해 열어주세요.";
+  if(!navigator.onLine)return "[원인 B] 인터넷에 연결되어 있지 않습니다.";
+  try{await fetch("https://api.github.com/",{cache:"no-store"})}catch(e){return "[원인 C] 이 컴퓨터나 네트워크에서 api.github.com 접속이 막혀 있습니다. 회사 보안 정책이나 브라우저 확장 프로그램 때문일 수 있습니다."}
+  return "[원인 D] GitHub 접속은 되지만 로그인 요청이 막혔습니다. 잠시 후 다시 시도해주세요.";
+}
+async function api(url,opt={}){
+  let r;
+  try{r=await fetch(url,{cache:"no-store",...opt,headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+conn.token,...opt.headers}})}
+  catch(e){throw Object.assign(new Error(await why()),{status:0})}
+  if(!r.ok){
+    const m={401:"토큰이 올바르지 않거나 만료되었습니다.",403:"권한이 없거나 요청 한도를 넘었습니다. 토큰의 Contents 권한이 Read and write인지 확인해주세요.",404:"저장소를 찾을 수 없습니다. 이름과 토큰의 저장소 권한을 확인해주세요."}[r.status]||`GitHub 오류 (${r.status})`;
+    throw Object.assign(new Error(m),{status:r.status});
+  }
+  return r;
+}
+function b64(s){let o="";for(const b of new TextEncoder().encode(s))o+=String.fromCharCode(b);return btoa(o)}
+function unb64(s){return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)))}
+async function checkPrivate(){
+  const r=await(await api(root())).json();
+  if(r.private!==true)throw new Error("이 저장소는 공개 상태라 연결하지 않았습니다. GitHub에서 저장소를 Private으로 바꾼 뒤 다시 연결해주세요.");
+}
+async function pull(){
+  const url=root()+"/contents/"+FILE;let j;
+  try{j=await(await api(url)).json()}catch(e){if(e.status===404){items=[];sha=null;return}throw e}
+  // 1MB가 넘는 파일은 내용이 비어서 오므로 원본 형식으로 다시 받음
+  const text=j.content?unb64(j.content):j.size?await(await api(url,{headers:{Accept:"application/vnd.github.raw+json"}})).text():"";
+  let d;try{d=JSON.parse(text)}catch(e){throw new Error(FILE+" 파일을 읽을 수 없습니다. 덮어쓰지 않았으니 GitHub에서 파일을 확인해주세요.")}
+  if(!d||!Array.isArray(d.items))throw new Error(FILE+" 파일 형식이 맞지 않습니다. 덮어쓰지 않았습니다.");
+  items=d.items;sha=j.sha;
+}
+// 변경 내용을 함수로 받아, 다른 기기에서 먼저 저장했으면 최신본에 다시 적용
+async function commit(change,message){
+  if(busy)return false;
+  setBusy(true,"저장 중…");say("");
+  try{
+    for(let n=0;;n++){
+      const next=change(items.map(x=>({...x})));
+      try{
+        const r=await(await api(root()+"/contents/"+FILE,{method:"PUT",body:JSON.stringify({message,content:b64(JSON.stringify({version:1,items:next},null,1)),...(sha?{sha}:{})})})).json();
+        items=next;sha=r.content.sha;break;
+      }catch(e){if((e.status===409||e.status===422)&&n<2){await pull();continue}throw e}
+    }
+    setBusy(false,"저장됨 "+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}));render();return true;
+  }catch(e){setBusy(false,"저장 안 됨");say("저장하지 못했습니다. "+e.message,true);render();return false}
+}
+async function connect(c,remember){
+  conn=c;setBusy(true,"불러오는 중…");say("");
+  try{
+    await checkPrivate();await pull();
+    store(sessionStorage,c);if(remember)store(localStorage,c);
+    $("login").hidden=true;$("app").hidden=false;$("logout").hidden=false;$("token").value="";
+    setBusy(false,"연결됨");render();
+  }catch(e){conn=null;setBusy(false);say(e.message,true)}
+}
+
+/* ---- 화면 ---- */
+const num=v=>v===""||v==null?null:Number(v);
+function state(x){const s=[];if(num(x.min)!==null&&num(x.qty)!==null&&num(x.qty)<=num(x.min))s.push("low");if(x.expiry){if(x.expiry<day(0))s.push("exp");else if(x.expiry<=day(30))s.push("soon")}return s}
+const TAG={low:'<span class="tag w">부족</span>',soon:'<span class="tag w">만료 임박</span>',exp:'<span class="tag b">만료됨</span>'};
+const loc=x=>[x.freezer,x.rack,x.box,x.pos].filter(Boolean).join(" / ");
+const boxKey=x=>JSON.stringify([x.freezer||"",x.rack||"",x.box]);
+const cmp=(a,b)=>String(a).localeCompare(String(b),"ko",{numeric:true});
+function options(el,list,first){const v=el.value;el.innerHTML=(first?`<option value="">${first}</option>`:"")+list.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join("");if([...el.options].some(o=>o.value===v))el.value=v}
+function render(){
+  options($("fType"),[...new Set(items.map(x=>x.type).filter(Boolean))].sort(cmp).map(t=>[t,t]),"모든 종류");
+  const q=$("q").value.trim().toLowerCase(),t=$("fType").value,s=$("fState").value,o=$("sort").value;
+  const list=items.filter(x=>(!t||x.type===t)&&(!s||state(x).includes(s))&&(!q||[x.name,x.type,x.lot,loc(x),x.memo].join(" ").toLowerCase().includes(q)));
+  list.sort((a,b)=>o==="expiry"?cmp(a.expiry||"9999",b.expiry||"9999"):o==="received"?cmp(b.received||"",a.received||""):o==="loc"?cmp(loc(a),loc(b)):cmp(a.name,b.name));
+  const c=k=>items.filter(x=>state(x).includes(k)).length;
+  $("count").textContent=`전체 ${items.length}개 중 ${list.length}개 표시, 부족 ${c("low")}, 만료 임박 ${c("soon")}, 만료됨 ${c("exp")}`;
+  $("rows").innerHTML=list.map(x=>`<tr data-id="${esc(x.id)}"><td class="name">${esc(x.name)}${x.lot?`<small>Lot ${esc(x.lot)}</small>`:""}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td>${esc(x.type)}</td><td>${esc(loc(x))}</td><td><div class="qty"><button data-d="-1" aria-label="1 줄이기">−</button>${esc(x.qty??0)} ${esc(x.unit)}<button data-d="1" aria-label="1 늘리기">+</button></div></td><td>${esc(x.expiry)}</td><td>${state(x).map(k=>TAG[k]).join("")}</td><td><button data-edit>수정</button></td></tr>`).join("");
+  $("none").hidden=!!list.length;$("none").textContent=items.length?"조건에 맞는 시료가 없습니다.":"아직 시료가 없습니다. '시료 추가'나 'CSV 가져오기'로 시작하세요.";
+  renderBox();
+}
+function renderBox(){
+  const m=new Map();items.filter(x=>x.box).forEach(x=>m.set(boxKey(x),[x.freezer,x.rack,x.box].filter(Boolean).join(" / ")));
+  options($("boxSel"),[...m].sort((a,b)=>cmp(a[1],b[1])));
+  $("noBox").hidden=!!m.size;$("grid").hidden=!m.size;$("off").textContent="";if(!m.size)return;
+  const n=+$("size").value,inBox=items.filter(x=>x.box&&boxKey(x)===$("boxSel").value),used=new Set();
+  let h="<span></span>";for(let c=1;c<=n;c++)h+=`<span>${c}</span>`;
+  for(let r=0;r<n;r++){const L=String.fromCharCode(65+r);h+=`<span>${L}</span>`;
+    for(let c=1;c<=n;c++){const p=L+c,a=inBox.filter(x=>(x.pos||"").toUpperCase()===p);a.forEach(x=>used.add(x));
+      h+=a.length?`<button class="${a.length>1?"dup":"full"}" data-id="${esc(a[0].id)}" title="${esc(p+": "+a.map(x=>x.name).join(", "))}">${a.length>1?"중복 "+a.length+"개":esc(a[0].name)}</button>`:`<button data-pos="${p}" aria-label="${p} 비어 있음"></button>`}}
+  $("grid").style.gridTemplateColumns=`24px repeat(${n},minmax(56px,1fr))`;$("grid").innerHTML=h;
+  const off=inBox.filter(x=>!used.has(x));if(off.length)$("off").textContent="배치도에 표시할 수 없는 시료: "+off.map(x=>`${x.name} (${x.pos||"칸 없음"})`).join(", ");
+}
+$("fields").innerHTML=F.map(([k,t,y])=>`<label class="${k==="name"||k==="memo"?"wide":""}">${t}${k==="memo"?`<textarea name="${k}" rows="2"></textarea>`:`<input name="${k}" type="${y||"text"}" ${y==="number"?'min="0" step="any"':""} ${k==="name"?"required":""} ${k==="type"?'list="types"':""}>`}</label>`).join("")+'<datalist id="types"></datalist>';
+function openEdit(x,preset){
+  editing=x?x.id:null;$("dTitle").textContent=x?"시료 수정":"시료 추가";$("del").hidden=!x;$("dErr").textContent="";
+  const v=x||{qty:1,unit:"vial",received:day(0),...preset};
+  F.forEach(([k])=>$("edit").elements[k].value=v[k]??"");
+  $("types").innerHTML=[...new Set(["항체","세포","혈장","단백질","시약",...items.map(i=>i.type).filter(Boolean)])].map(t=>`<option value="${esc(t)}">`).join("");
+  $("dlg").showModal();
+}
+$("edit").onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const v={};F.forEach(([k,,y])=>{const s=$("edit").elements[k].value.trim();v[k]=y==="number"?num(s):s});v.pos=v.pos.toUpperCase();
+  if(!v.name){$("dErr").textContent="시료명을 입력해주세요.";return}
+  const clash=v.box&&v.pos&&items.find(x=>x.id!==editing&&x.box&&boxKey(x)===boxKey(v)&&(x.pos||"").toUpperCase()===v.pos);
+  if(clash){$("dErr").textContent=`${v.pos} 칸에 이미 '${clash.name}'이(가) 있습니다.`;return}
+  const id=editing||uid();
+  const ok=await commit(a=>{const i=a.findIndex(x=>x.id===id);if(i<0)a.push({id,...v});else a[i]={...a[i],...v};return a},(editing?"수정: ":"추가: ")+v.name);
+  if(ok)$("dlg").close();else $("dErr").textContent=$("msg").textContent;
+};
+$("del").onclick=async()=>{const x=items.find(i=>i.id===editing);if(!x||!confirm(`'${x.name}'을(를) 삭제할까요?`))return;if(await commit(a=>a.filter(i=>i.id!==x.id),"삭제: "+x.name))$("dlg").close();else $("dErr").textContent=$("msg").textContent};
+$("cancel").onclick=()=>$("dlg").close();
+$("rows").onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;const x=items.find(i=>i.id===b.closest("tr").dataset.id);
+  if("edit"in b.dataset)return openEdit(x);
+  const d=+b.dataset.d;if(d<0&&!(num(x.qty)>0))return;
+  commit(a=>{const i=a.find(i=>i.id===x.id);if(i)i.qty=Math.max(0,+((num(i.qty)||0)+d).toFixed(6));return a},`수량 ${d>0?"+1":"-1"}: ${x.name}`);
+};
+$("grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.id)return openEdit(items.find(x=>x.id===b.dataset.id));const[f,r,x]=JSON.parse($("boxSel").value);openEdit(null,{freezer:f,rack:r,box:x,pos:b.dataset.pos})};
+$("add").onclick=()=>openEdit();
+["q","fType","fState","sort"].forEach(i=>$(i).oninput=render);["boxSel","size"].forEach(i=>$(i).onchange=renderBox);
+function tab(box){$("vBox").hidden=!box;$("vList").hidden=box;$("tBox").setAttribute("aria-pressed",box);$("tList").setAttribute("aria-pressed",!box)}
+$("tList").onclick=()=>tab(false);$("tBox").onclick=()=>tab(true);
+$("reload").onclick=async()=>{setBusy(true,"불러오는 중…");say("");try{await pull();setBusy(false,"최신 상태")}catch(e){setBusy(false);say(e.message,true)}render()};
+
+/* ---- CSV ---- */
+$("exp").onclick=()=>{
+  const k=Object.keys(CSV),c=v=>{v=String(v??"");return/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const t="\ufeff"+[k.map(x=>CSV[x]),...items.map(i=>k.map(x=>i[x]))].map(r=>r.map(c).join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=`inventory_${day(0)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+};
+function parse(t){const R=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){c+=h;i++}else q=false}else c+=h}else if(h==='"')q=true;else if(h===","){r.push(c);c=""}else if(h==="\n"){r.push(c);R.push(r);r=[];c=""}else if(h!=="\r")c+=h}if(c||r.length){r.push(c);R.push(r)}return R.filter(r=>r.some(x=>x.trim()))}
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async()=>{
+  const f=$("file").files[0];$("file").value="";if(!f)return;
+  const buf=await f.arrayBuffer();let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e){t=new TextDecoder("euc-kr").decode(buf)}
+  const[head,...rows]=parse(t.replace(/^\ufeff/,""));const keys=(head||[]).map(h=>Object.keys(CSV).find(k=>CSV[k]===h.trim()||k===h.trim().toLowerCase()));
+  if(!keys.includes("name"))return say("첫 줄에 '시료명' 열이 없습니다. CSV 내보내기로 받은 파일의 제목 줄을 그대로 써주세요.",true);
+  const bad=[],add=[];
+  rows.forEach((r,n)=>{const o={};keys.forEach((k,i)=>{if(k)o[k]=(r[i]||"").trim()});let err=o.name?"":"시료명 없음";
+    for(const k of["qty","min"])if(k in o){o[k]=num(o[k].replace(/,/g,""));if(o[k]!==null&&!(o[k]>=0))err=CSV[k]+" 값 오류"}
+    for(const k of["received","expiry"])if(o[k]){const m=o[k].match(/^(\d{4})[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})\.?$/),v=m&&`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;if(!v||isNaN(Date.parse(v)))err=CSV[k]+" 형식 오류";else o[k]=v}
+    if(o.pos)o.pos=o.pos.toUpperCase();if(!o.id)o.id=uid();err?bad.push(`${n+2}행 ${err}`):add.push(o)});
+  if(bad.length)return say("가져오지 않았습니다. 다음을 고쳐주세요: "+bad.slice(0,8).join(", ")+(bad.length>8?` 외 ${bad.length-8}건`:""),true);
+  if(!add.length)return say("가져올 시료가 없습니다.",true);
+  const up=add.filter(o=>items.some(x=>x.id===o.id)).length;
+  if(!confirm(`새 시료 ${add.length-up}개를 추가하고 기존 시료 ${up}개를 갱신할까요?`))return;
+  if(await commit(a=>{const m=new Map(a.map(x=>[x.id,x]));add.forEach(o=>m.set(o.id,{...m.get(o.id),...o}));return[...m.values()]},`CSV 가져오기 ${add.length}개`))say(`${add.length}개를 가져왔습니다.`);
+};
+
+$("login").onsubmit=e=>{
+  e.preventDefault();if(busy)return;
+  const token=$("token").value.replace(/\s/g,"");
+  if(!/^[A-Za-z0-9_]+$/.test(token))return say("토큰에 한글이나 ● 같은 문자가 섞여 있습니다. GitHub에서 토큰 옆 복사 버튼으로 다시 복사해 붙여넣어 주세요.",true);
+  connect({owner:$("owner").value.trim(),repo:$("repo").value.trim(),token},$("remember").checked);
+};
+$("logout").onclick=()=>{store(sessionStorage);store(localStorage);location.reload()};
+const saved=recall();if(saved){$("owner").value=saved.owner;$("repo").value=saved.repo;connect(saved,false)}
+</script>
+</body>
+</html>
