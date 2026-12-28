@@ -65,7 +65,7 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
 </form>
 <div id="app" hidden>
   <div class="bar tabs">
-    <button data-tab="Plasma">Plasma</button><button data-tab="List">시약</button><button data-tab="Box">시약 박스 배치도</button><button data-tab="Log">사용 기록</button>
+    <button data-tab="Plasma">Plasma</button><button data-tab="Cell">세포</button><button data-tab="List">시약</button><button data-tab="Box">시약 박스 배치도</button><button data-tab="Log">사용 기록</button>
     <span style="flex:1"></span><button id="reload">새로고침</button>
   </div>
   <section id="vPlasma">
@@ -85,6 +85,12 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
     <p id="pCount" class="hint"></p><p id="iInfo" class="hint"></p>
     <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="pAll" aria-label="보이는 검체 모두 선택"></th><th>검체 번호</th><th>질환</th><th>채혈일</th><th>출처</th><th>잔여량</th><th>남은 vial</th><th>가능 well</th><th>상태</th><th></th></tr></thead><tbody id="pRows"></tbody></table><div id="pNone" class="empty"></div></div>
   </section>
+  <section id="vCell" hidden>
+    <div class="bar"><button id="cAdd" class="primary">세포 stock 추가</button><span style="flex:1"></span><button id="cExp">Excel 내보내기</button></div>
+    <div class="bar"><input id="cq" type="search" placeholder="Lot No., 세포 종류, 위치, 메모 검색" aria-label="검색"><label><input type="checkbox" id="cZero"> 다 쓴 stock도 보기</label></div>
+    <p id="cCount" class="hint"></p>
+    <div class="card scroll"><table><thead><tr><th>Lot No. (donor)</th><th>세포</th><th>stock 날짜</th><th>남은 vial</th><th>vial당 세포 수</th><th>총 세포 수</th><th>Viability</th><th>위치</th><th></th></tr></thead><tbody id="cRows"></tbody></table><div id="cNone" class="empty"></div></div>
+  </section>
   <section id="vList" hidden>
     <div class="bar"><button id="add" class="primary">시약 추가</button><span style="flex:1"></span><button id="imp">CSV 가져오기</button><button id="tpl">CSV 양식 받기</button><button id="exp">Excel 내보내기</button><input id="file" type="file" accept=".csv,text/csv" hidden></div>
     <div class="bar">
@@ -102,7 +108,7 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--sub)}details .form
     <div class="card" style="overflow-x:auto"><div id="grid"></div><div id="noBox" class="empty">박스가 입력된 시약이 없습니다. 시약을 추가할 때 박스 이름을 적어주세요.</div></div>
   </section>
   <section id="vLog" hidden>
-    <div class="bar"><input id="lq" type="search" placeholder="실험명, 검체 번호, 시약명 검색" aria-label="검색"><button id="lExp">Excel 내보내기</button></div>
+    <div class="bar"><input id="lq" type="search" placeholder="실험명, 검체 번호, Lot No., 시약명 검색" aria-label="검색"><button id="lExp">Excel 내보내기</button></div>
     <p id="lCount" class="hint"></p>
     <div class="card scroll"><table><thead><tr><th>날짜</th><th>구분</th><th>대상</th><th>양</th><th>실험 / 메모</th><th></th></tr></thead><tbody id="lRows"></tbody></table><div id="lNone" class="empty">아직 사용 기록이 없습니다.</div></div>
   </section>
@@ -135,7 +141,7 @@ const F=[["name","시약명"],["type","종류"],["maker","제조사"],["cat","Ca
 const CSV={id:"ID",name:"시약명",type:"종류",maker:"제조사",cat:"Cat. No.",lot:"Lot 번호",freezer:"냉동고",rack:"랙",box:"박스",pos:"칸",qty:"수량",unit:"단위",min:"부족 기준",received:"입고일",expiry:"유효기한",memo:"메모"};
 let conn=null, D=blank(null), items=[], sha=null, editing=null, busy=false;
 
-function blank(d){d=d||{};return{version:2,settings:{donors:3,wells:3,ml:1,conc:5,extra:10,...d.settings},samples:d.samples||[],items:d.items||[],log:d.log||[]}}
+function blank(d){d=d||{};return{...d,version:2,settings:{donors:3,wells:3,ml:1,conc:5,extra:10,...d.settings},samples:d.samples||[],cells:d.cells||[],items:d.items||[],log:d.log||[]}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -215,7 +221,7 @@ const boxKey=x=>JSON.stringify([x.freezer||"",x.rack||"",x.box]);
 const cmp=(a,b)=>String(a).localeCompare(String(b),"ko",{numeric:true});
 function options(el,list,first){const v=el.value;el.innerHTML=(first?`<option value="">${first}</option>`:"")+list.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join("");if([...el.options].some(o=>o.value===v))el.value=v}
 function render(){
-  renderPlasma();renderLog();
+  renderPlasma();renderCells();renderLog();
   options($("fType"),[...new Set(items.map(x=>x.type).filter(Boolean))].sort(cmp).map(t=>[t,t]),"모든 종류");
   const q=$("q").value.trim().toLowerCase(),t=$("fType").value,s=$("fState").value,o=$("sort").value;
   const list=items.filter(x=>(!t||x.type===t)&&(!s||state(x).includes(s))&&(!q||[x.name,x.type,x.maker,x.cat,x.lot,loc(x),x.memo].join(" ").toLowerCase().includes(q)));
@@ -271,7 +277,7 @@ $("rows").onclick=e=>{
 $("grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.id)return openEdit(items.find(x=>x.id===b.dataset.id));const[f,r,x]=JSON.parse($("boxSel").value);openEdit(null,{freezer:f,rack:r,box:x,pos:b.dataset.pos})};
 $("add").onclick=()=>openEdit();
 ["q","fType","fState","sort"].forEach(i=>$(i).oninput=render);["boxSel","size"].forEach(i=>$(i).onchange=renderBox);
-function tab(t){["Plasma","List","Box","Log"].forEach(n=>$("v"+n).hidden=n!==t);document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t))}
+function tab(t){["Plasma","Cell","List","Box","Log"].forEach(n=>$("v"+n).hidden=n!==t);document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("reload").onclick=async()=>{setBusy(true,"불러오는 중…");say("");try{await pull();setBusy(false,"최신 상태")}catch(e){setBusy(false);say(e.message,true)}render()};
@@ -400,6 +406,28 @@ $("pExp").onclick=()=>{
    {name:"vial 목록",title:"Plasma vial 목록",sub:`${f} ${l.length}명  |  출력일 ${day(0)}`,cols:[["검체 번호",12],["질환",14],["채혈일",12],["vial 번호",10],["원 vial 번호",12],["부피 (µL)",11],["상태",17],["남은 양 (µL)",13],["해동 횟수",10],["사용일",12],["메모",38,"left"]],
     rows:l.flatMap(s=>s.vials.map(v=>[s.key,s.dx,s.drawn,v.n,v.from,v.vol,v.st,avail(v),v.thaw||0,v.used,v.memo]))}])};
 
+/* ---- 세포: 한 줄이 한 Lot의 한 stock. per는 vial당 세포 수(×10^6) ---- */
+const M6=x=>(+(+x).toFixed(3))+" × 10⁶",CELL=x=>[["lot","Lot No.","text",x.lot||""],["type","세포","text",x.type||"CD14+ monocyte"],["maker","구매처","text",x.maker??"CGT Global"],["cat","Cat. No.","text",x.cat||""],["stock","stock 날짜","date",x.stock||day(0)],["vials","vial 수","number",x.vials??""],["per","vial당 세포 수 (×10⁶)","number",x.per??""],["via","Viability (%)","number",x.via??""],["loc","보관 위치","text",x.loc||""],["memo","메모","text",x.memo||""]];
+const cfix=v=>{if(!v.lot)throw new Error("Lot No.를 적어주세요.");if(!(v.vials>=0&&v.vials%1===0)||v.vials===null)throw new Error("vial 수를 정수로 적어주세요.");if(!(v.per>0))throw new Error("vial당 세포 수를 적어주세요.");if(v.via!==null&&v.via>100)throw new Error("Viability는 100 이하로 적어주세요.");return v};
+function cells(){const q=$("cq").value.trim().toLowerCase();return D.cells.filter(x=>($("cZero").checked||x.vials>0)&&(!q||[x.lot,x.type,x.maker,x.cat,x.loc,x.memo].join(" ").toLowerCase().includes(q))).sort((a,b)=>cmp(a.type,b.type)||cmp(a.lot,b.lot)||cmp(a.stock,b.stock))}
+function renderCells(){const l=cells(),t=D.cells.filter(x=>x.vials>0);
+  $("cCount").textContent=`남은 재고: Lot ${new Set(t.map(x=>x.lot)).size}개, ${t.reduce((a,x)=>a+x.vials,0)} vial, 총 ${M6(t.reduce((a,x)=>a+x.vials*x.per,0))} cells`;
+  $("cRows").innerHTML=l.map(x=>`<tr data-id="${esc(x.id)}" class="${x.vials?"":"zero"}"><td class="name">${esc(x.lot)}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td>${esc(x.type)}${x.maker||x.cat?`<small>${esc([x.maker,x.cat].filter(Boolean).join(" "))}</small>`:""}</td><td>${esc(x.stock)}</td><td>${x.vials||'<span class="tag b">0</span>'}</td><td>${M6(x.per)}</td><td>${M6(x.vials*x.per)}</td><td>${x.via==null?"":esc(x.via)+"%"}</td><td>${esc(x.loc)}</td><td><div class="acts">${x.vials?'<button data-a="use">사용</button>':""}<button data-a="log">이력</button><button data-a="edit">수정</button><button data-a="del" class="danger">삭제</button></div></td></tr>`).join("");
+  $("cNone").hidden=!!l.length;$("cNone").textContent=D.cells.length?"조건에 맞는 세포가 없습니다.":"아직 세포가 없습니다. '세포 stock 추가'로 시작하세요."}
+$("cq").oninput=$("cZero").onchange=renderCells;
+$("cAdd").onclick=()=>form("세포 stock 추가",CELL({}),v=>{cfix(v);return commit(d=>{d.cells.push({id:uid(),...v})},`세포 추가: ${v.lot} ${v.vials} vial`)});
+$("cRows").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const id=b.closest("tr").dataset.id,x=D.cells.find(c=>c.id===id),a=b.dataset.a,get=d=>{const c=d.cells.find(c=>c.id===id);if(!c)throw new Error("이미 삭제된 stock입니다.");return c};
+  if(a==="log"){$("lq").value=x.lot;renderLog();return tab("Log")}
+  if(a==="edit")return form(`${x.lot} 수정`,CELL(x),v=>{cfix(v);return commit(d=>{Object.assign(get(d),v)},"세포 수정: "+x.lot)});
+  if(a==="del"){if(confirm(`${x.lot} (${x.stock} stock, ${x.vials} vial)을 삭제할까요? 다 쓴 stock은 삭제하지 않아도 목록에서 숨겨집니다.`))commit(d=>{d.cells=d.cells.filter(c=>c.id!==id)},"세포 삭제: "+x.lot);return}
+  form(`${x.lot} 사용 (남은 ${x.vials} vial)`,[["n","녹인 vial 수","number",1],["date","날짜","date",day(0)],["exp","실험명","text",""],["got","녹인 뒤 live cells (×10⁶, 선택)","number",""],["via","녹인 뒤 viability (%, 선택)","number",""],["memo","메모 (선택)","text",""]],v=>{
+    if(!(v.n>=1&&v.n%1===0))throw new Error("vial 수를 1 이상의 정수로 적어주세요.");if(!v.exp)throw new Error("실험명을 적어주세요.");if(v.via!==null&&v.via>100)throw new Error("Viability는 100 이하로 적어주세요.");
+    return commit(d=>{const c=get(d);if(v.n>c.vials)throw new Error(`남은 vial(${c.vials})보다 많습니다.`);const before=c.vials;c.vials-=v.n;
+      d.log.push({id:uid(),date:v.date,kind:"세포",op:"사용",ref:id,name:`${c.type} Lot ${c.lot}`,amt:v.n,unit:"vial",exp:v.exp,memo:[`${c.stock} stock`,v.got!==null&&`live cells ${M6(v.got)}`,v.via!==null&&`viability ${v.via}%`,v.memo].filter(Boolean).join(", "),before,after:c.vials})},`세포 사용: ${x.lot} ${v.n} vial`)})};
+$("cExp").onclick=()=>{const l=cells();if(!l.length)return say("내보낼 세포가 없습니다.",true);
+  xlsx("세포_재고",[{name:"세포 재고",title:"세포 재고 현황",sub:`${l.length}개 stock, ${l.reduce((a,x)=>a+x.vials,0)} vial  |  출력일 ${day(0)}`,cols:[["No.",6],["Lot No. (donor)",18],["세포",20],["구매처",14],["Cat. No.",13],["stock 날짜",13],["남은 vial",11],["vial당 세포 수 (×10⁶)",22],["총 세포 수 (×10⁶)",19],["Viability (%)",14],["보관 위치",18],["메모",26,"left"]],
+    rows:l.map((x,i)=>[i+1,x.lot,x.type,x.maker,x.cat,x.stock,x.vials||{v:0,s:"bad"},x.per,+(x.vials*x.per).toFixed(3),x.via,x.loc,x.memo])}])};
+
 /* ---- 사용 기록 ---- */
 function logs(){const q=$("lq").value.trim().toLowerCase();return D.log.map((l,i)=>[l,i]).filter(([l])=>!q||[l.date,l.name,l.exp,l.memo,l.kind].join(" ").toLowerCase().includes(q)).sort((a,b)=>cmp(b[0].date,a[0].date)||b[1]-a[1]).map(x=>x[0])}
 function renderLog(){const l=logs();$("lCount").textContent=`기록 ${l.length}건${l.length>300?" (최근 300건만 표시)":""}`;$("lNone").hidden=!!l.length;
@@ -408,10 +436,11 @@ $("lq").oninput=renderLog;
 $("lRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.closest("tr").dataset.id,x=D.log.find(l=>l.id===id);if(!confirm(`${x.date} ${x.name} ${x.amt} ${x.unit} 기록을 취소하고 재고를 되돌릴까요?`))return;
   commit(d=>{const l=d.log.find(l=>l.id===id);if(!l)throw new Error("이미 취소된 기록입니다.");const late="그 뒤에 재고가 또 바뀌어 되돌릴 수 없습니다. 최근 기록부터 되돌리거나 직접 수정해주세요.";
     if(l.kind==="Plasma"){const s=d.samples.find(s=>s.key===l.ref),v=s&&s.vials.find(v=>v.n===l.vial);if(!v||JSON.stringify(snap(v))!==JSON.stringify(l.after))throw new Error(late);Object.assign(v,l.before)}
+    else if(l.kind==="세포"){const c=d.cells.find(c=>c.id===l.ref);if(!c||c.vials!==l.after)throw new Error(late);c.vials=l.before}
     else{const i=d.items.find(i=>i.id===l.ref);if(!i||(num(i.qty)||0)!==l.after)throw new Error(late);i.qty=l.before}
     d.log=d.log.filter(l=>l.id!==id)},"사용 기록 취소: "+x.name)};
 $("lExp").onclick=()=>{const l=logs().reverse();if(!l.length)return say("내보낼 사용 기록이 없습니다.",true);const q=$("lq").value.trim(),smp=new Map(D.samples.map(s=>[s.key,s]));
-  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["검체 번호 / 시약명",22],["질환",13],["채혈일",12],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["메모",28,"left"]],
+  xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["대상 (검체, Lot, 시약)",30],["질환",13],["채혈일",12],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["메모",28,"left"]],
     rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",x.vial,x.amt,x.unit,p?x.after.left||0:x.after,[x.memo,x.drop?`남은 ${x.drop} µL 폐기`:""].filter(Boolean).join(" / ")]})}])};
 
 /* ---- CSV ---- */
