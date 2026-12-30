@@ -6,10 +6,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="only light">
 <title>재고관리</title>
 <style>
-:root{--bg:#f3f6f7;--card:#fff;--ink:#17262c;--sub:#586a72;--line:#d5dee2;--main:#0f6673;--on:#fff;--soft:#dceef0;--warn:#8a5200;--warnbg:#fff0d6;--bad:#a92a2a;--badbg:#fde5e3}
-@media(prefers-color-scheme:dark){:root{--bg:#10191d;--card:#18252a;--ink:#e5eef0;--sub:#9db0b7;--line:#30424a;--main:#6cc5d0;--on:#0b2024;--soft:#1f3f45;--warn:#ffcb7d;--warnbg:#43320f;--bad:#ffaaa3;--badbg:#4a2020}}
+:root{color-scheme:only light;--bg:#f3f6f7;--card:#fff;--ink:#17262c;--sub:#586a72;--line:#d5dee2;--main:#0f6673;--on:#fff;--soft:#dceef0;--warn:#8a5200;--warnbg:#fff0d6;--bad:#a92a2a;--badbg:#fde5e3}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 main,header{max-width:1760px;margin:auto;padding:16px}
@@ -72,7 +72,7 @@ td.loc{white-space:normal;min-width:110px;word-break:keep-all}#aRows td.name{min
 @media(max-width:640px){.fz{min-width:0;padding:4px}.fzc,.fzh{grid-template-columns:28px 12px repeat(6,minmax(0,1fr));gap:2px;padding:4px}.fzh{padding:0 6px}.fzb{padding:0;font-size:10px;text-overflow:clip}.fzb .n{display:none}}
 #mList{margin-top:14px}#mList .hint{margin:4px 0}
 @media(hover:hover){tbody tr:hover td{background-image:linear-gradient(var(--hov),var(--hov))}tbody tr:hover td:first-child{box-shadow:inset 4px 0 0 var(--main)}}
-:root{--hov:rgba(15,102,115,.13);--lotbg:#eff7f8}@media(prefers-color-scheme:dark){:root{--hov:rgba(108,197,208,.17);--lotbg:#152f35}}
+:root{--hov:rgba(15,102,115,.13);--lotbg:#eff7f8}
 .tag.g{background:var(--soft);color:var(--main);margin-top:4px}
 .chk{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}.chk input{width:auto;margin:0}
 #aRows details{margin-top:5px;font-size:12px}#aRows summary{cursor:pointer;color:var(--sub)}#aRows .alt{margin-top:5px;padding-top:5px;border-top:1px solid var(--line)}#aRows .alt .set{padding:1px 7px;font-size:12px;margin-top:3px}
@@ -203,8 +203,8 @@ td.loc{white-space:normal;min-width:110px;word-break:keep-all}#aRows td.name{min
 "use strict";
 const $=id=>document.getElementById(id);
 const FILE="inventory.json", KEY="inventory-conn";
-const F=[["name","시약명"],["type","종류"],["maker","제조사"],["cat","Cat. No."],["lot","Lot 번호"],["freezer","냉동고/냉장고"],["rack","랙"],["box","박스"],["pos","칸 (예: A1)"],["qty","수량","number"],["unit","단위"],["min","부족 기준 수량","number"],["received","입고일","date"],["expiry","유효기한","date"],["memo","메모"]];
-const CSV={id:"ID",name:"시약명",type:"종류",maker:"제조사",cat:"Cat. No.",lot:"Lot 번호",freezer:"냉동고",rack:"랙",box:"박스",pos:"칸",qty:"수량",unit:"단위",min:"부족 기준",received:"입고일",expiry:"유효기한",memo:"메모"};
+const F=[["name","시약명"],["type","종류"],["maker","제조사"],["cat","Cat. No."],["lot","Lot 번호"],["freezer","냉동고/냉장고"],["rack","랙"],["box","박스"],["pos","칸 (예: A1)"],["qty","안 뜯은 수량","number"],["unit","단위 (예: vial, 병)"],["size","1개 용량 (예: 1 mL면 1)","number"],["su","용량 단위",["","mL","µL","g","mg","µg","test","개"]],["open","쓰던 것 남은 양 (없으면 비움)","number"],["min","부족 기준 수량","number"],["received","입고일","date"],["expiry","유효기한","date"],["memo","메모"]];
+const CSV={id:"ID",name:"시약명",type:"종류",maker:"제조사",cat:"Cat. No.",lot:"Lot 번호",freezer:"냉동고",rack:"랙",box:"박스",pos:"칸",qty:"수량",unit:"단위",size:"1개 용량",su:"용량 단위",open:"쓰던 것 남은 양",min:"부족 기준",received:"입고일",expiry:"유효기한",memo:"메모"};
 let conn=null, D=blank(null), items=[], sha=null, editing=null, busy=false;
 
 function blank(d){d=d||{};return{...d,version:2,settings:{donors:3,wells:3,ml:1,conc:5,extra:10,...d.settings},samples:d.samples||[],cells:d.cells||[],abs:d.abs||[],items:d.items||[],log:d.log||[],trash:d.trash||[]}}
@@ -281,8 +281,13 @@ async function connect(c,remember){
 /* ---- 화면 ---- */
 const num=v=>v===""||v==null?null:Number(v);
 /* 시약: 이름·제조사·Cat. No.가 같으면 한 제품, Lot마다 한 줄 */
-const RP=["name","type","maker","cat","min"],rlow=t=>String(t||"").trim().toLowerCase(),rkey=x=>JSON.stringify(x.cat?["c",rlow(x.maker),rlow(x.cat)]:["n",rlow(x.maker),rlow(x.name)]),rlots=x=>{const k=rkey(x);return items.filter(y=>rkey(y)===k)},rname=x=>x.lot?`${x.name} Lot ${x.lot}`:x.name,rzero=x=>num(x.qty)===0,rexp=x=>!!x.expiry&&x.expiry<day(0);
-const rsum=l=>{const m=new Map();l.forEach(x=>m.set(x.unit||"",(m.get(x.unit||"")||0)+(num(x.qty)||0)));return m},rtxt=l=>[...rsum(l)].filter(([,q],i,a)=>q>0||a.length===1).map(([u,q])=>`${+q.toFixed(3)} ${u}`).join(" + ");
+const RP=["name","type","maker","cat","min"],rlow=t=>String(t||"").trim().toLowerCase(),rkey=x=>JSON.stringify(x.cat?["c",rlow(x.maker),rlow(x.cat)]:["n",rlow(x.maker),rlow(x.name)]),rlots=x=>{const k=rkey(x);return items.filter(y=>rkey(y)===k)},rname=x=>x.lot?`${x.name} Lot ${x.lot}`:x.name,rzero=x=>num(x.qty)===0&&!(x.open>0),rhas=x=>num(x.qty)>0||x.open>0,rexp=x=>!!x.expiry&&x.expiry<day(0);
+/* 시약 양: qty = 안 뜯은 개수, open = 쓰던 것에 남은 양(su 단위), size = 1개 용량 */
+const r6=v=>+(+v).toFixed(6),rq=v=>r6(v).toLocaleString("ko-KR",{maximumFractionDigits:6}),rtot=x=>x.size>0?r6((num(x.qty)||0)*x.size+(x.open||0)):null,rcnt=x=>(num(x.qty)||0)+(x.open>0&&x.size>0?x.open/x.size:0),RCV={mL:["v",1000],"µL":["v",1],g:["w",1e6],mg:["w",1000],"µg":["w",1]},rus=u=>RCV[u]?Object.keys(RCV).filter(k=>RCV[k][0]===RCV[u][0]):[u],rcv=(v,a,b)=>a===b?r6(v):RCV[a]&&RCV[b]&&RCV[a][0]===RCV[b][0]?r6(v*RCV[a][1]/RCV[b][1]):null;
+const rqtd=x=>x.size>0?`<b>${esc(rq(x.qty||0))} ${esc(x.unit)}</b>${x.open>0?`<small>+ 쓰던 것 ${esc(rq(x.open))} ${esc(x.su)}</small>`:""}<small>총 ${esc(rq(rtot(x)))} ${esc(x.su)} (1 ${esc(x.unit||"개")} = ${esc(rq(x.size))} ${esc(x.su)})</small>`:`${esc(x.qty??0)} ${esc(x.unit)}`;
+/* 쓰던 것부터 쓰고 모자라면 새것을 엶 */
+function rtake(x,used){let q=num(x.qty)||0,o=x.open||0;const f=Math.floor(q+1e-9);if(q-f>1e-9){o=r6(o+(q-f)*x.size);q=f}if(used>r6(q*x.size+o)+1e-9)return null;if(used<=o)return{qty:q,open:r6(o-used)||null,n:0};const need=r6(used-o),n=Math.ceil(r6(need/x.size));return{qty:q-n,open:r6(n*x.size-need)||null,n}}
+const rsum=l=>{const m=new Map();l.forEach(x=>m.set(x.unit||"",(m.get(x.unit||"")||0)+rcnt(x)));return m},rtxt=l=>{const q=new Map(),o=new Map();l.forEach(x=>{q.set(x.unit||"",(q.get(x.unit||"")||0)+(num(x.qty)||0));if(x.open>0)o.set(x.su,(o.get(x.su)||0)+x.open)});return[...[...q].filter(([,n],i,a)=>n>0||a.length===1&&!o.size).map(([u,n])=>`${rq(n)} ${u}`),...[...o].map(([u,n])=>`쓰던 것 ${rq(n)} ${u}`)].join(" + ")};
 const risLow=x=>num(x.min)!==null&&num(x.qty)!==null&&(rsum(rlots(x).filter(y=>!rexp(y))).get(x.unit||"")||0)<=num(x.min);
 const rdup=(l,x,id)=>x.lot?l.find(y=>y.id!==id&&rkey(y)===rkey(x)&&rlow(y.lot)===rlow(x.lot)):null,rdupErr=x=>new Error(`${rname(x)}은(는) 이미 목록에 있습니다. 같은 Lot이 더 들어왔으면 그 줄의 '입고'를 써주세요. 안 보이면 Lot 번호로 검색하세요.`);
 const rclash=(l,v,id)=>v.box&&v.pos&&l.find(x=>x.id!==id&&x.box&&!rzero(x)&&boxKey(x)===boxKey(v)&&(x.pos||"").toUpperCase()===v.pos),rclashErr=(v,c)=>new Error(`${v.pos} 칸에 이미 '${rname(c)}'이(가) 있습니다.`);
@@ -305,7 +310,7 @@ function render(){
   const sub=x=>x.maker||x.cat?`<small>${esc([x.maker,x.cat].filter(Boolean).join(" "))}</small>`:"",tags=(x,m)=>state(x).filter(k=>!(m&&k==="low")&&!(k==="low"&&state(x).includes("zero"))).map(k=>k==="zero"&&binned(x.id)?'<span class="tag b">폐기함</span>':TAG[k]).join("");let last="";
   $("rows").innerHTML=list.map((x,i)=>{const k=rkey(x),ls=rlots(x).filter(y=>!old(y)||list.includes(y)),many=ls.length>1,end=!list[i+1]||rkey(list[i+1])!==k,on=ls.filter(y=>!rzero(y)),ex=on.filter(rexp);
     const h=many&&k!==last?`<tr data-id="${esc(x.id)}" class="grp"><td class="name"><b>${esc(x.name)}</b>${sub(x)}</td><td>${esc(x.type)}</td><td>Lot ${ls.length}개</td><td><b>합계 ${esc(rtxt(ls))}</b>${ex.length?`<small>이 중 만료 ${esc(rtxt(ex))}</small>`:""}</td><td></td><td>${ls.some(risLow)?TAG.low:""}</td><td><div class="acts"><button data-lot>새 Lot</button></div></td></tr>`:"";last=k;
-    return h+`<tr data-id="${esc(x.id)}" class="${many?"lot "+(end?"end ":""):"one "}${rzero(x)?"zero":""}">${many?`<td class="name"><span class="ln">${x.lot?"Lot "+esc(x.lot):"Lot 미기재"}</span><span class="of">${esc(x.name)}</span>`:`<td class="name">${esc(x.name)}${sub(x)}${x.lot?`<small>Lot ${esc(x.lot)}</small>`:""}`}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td>${many?"":esc(x.type)}</td><td>${esc(loc(x))}</td><td>${esc(x.qty??0)} ${esc(x.unit)}</td><td>${esc(x.expiry)}</td><td>${tags(x,many)}</td><td><div class="acts">${num(x.qty)>0?'<button data-d="-1">사용</button>':""}<button data-d="1">입고</button>${many?"":"<button data-lot>새 Lot</button>"}<button data-edit>수정</button>${num(x.qty)>0?'<button data-bin class="danger">폐기</button>':""}</div></td></tr>`}).join("");
+    return h+`<tr data-id="${esc(x.id)}" class="${many?"lot "+(end?"end ":""):"one "}${rzero(x)?"zero":""}">${many?`<td class="name"><span class="ln">${x.lot?"Lot "+esc(x.lot):"Lot 미기재"}</span><span class="of">${esc(x.name)}</span>`:`<td class="name">${esc(x.name)}${sub(x)}${x.lot?`<small>Lot ${esc(x.lot)}</small>`:""}`}${x.memo?`<small>${esc(x.memo)}</small>`:""}</td><td>${many?"":esc(x.type)}</td><td>${esc(loc(x))}</td><td>${rqtd(x)}</td><td>${esc(x.expiry)}</td><td>${tags(x,many)}</td><td><div class="acts">${rhas(x)?'<button data-d="-1">사용</button>':""}<button data-d="1">입고</button>${many?"":"<button data-lot>새 Lot</button>"}<button data-edit>수정</button>${rhas(x)?'<button data-bin class="danger">폐기</button>':""}</div></td></tr>`}).join("");
   $("none").hidden=!!list.length;$("none").textContent=items.length?"조건에 맞는 시약이 없습니다.":"아직 시약이 없습니다. '시약 추가'나 'CSV 가져오기'로 시작하세요.";
   renderBox();
 }
@@ -321,7 +326,7 @@ function renderBox(){
   $("grid").style.gridTemplateColumns=`24px repeat(${n},minmax(56px,1fr))`;$("grid").innerHTML=h;
   const off=inBox.filter(x=>!used.has(x));if(off.length)$("off").textContent="배치도에 표시할 수 없는 시약: "+off.map(x=>`${x.name} (${x.pos||"칸 없음"})`).join(", ");
 }
-$("fields").innerHTML=F.map(([k,t,y])=>`<label class="${k==="name"||k==="memo"?"wide":""}">${t}${k==="memo"?`<textarea name="${k}" rows="2"></textarea>`:`<input name="${k}" type="${y||"text"}" ${y==="number"?'min="0" step="any"':""} ${k==="name"?"required":""} ${k==="type"?'list="types"':""}>`}</label>`).join("")+'<datalist id="types"></datalist>';
+$("fields").innerHTML=F.map(([k,t,y])=>`<label class="${k==="name"||k==="memo"?"wide":""}">${t}${k==="memo"?`<textarea name="${k}" rows="2"></textarea>`:Array.isArray(y)?`<select name="${k}">${y.map(o=>`<option value="${o}">${o||"없음"}</option>`).join("")}</select>`:`<input name="${k}" type="${y||"text"}" ${y==="number"?'min="0" step="any"':""} ${k==="name"?"required":""} ${k==="type"?'list="types"':""}>`}</label>`).join("")+'<datalist id="types"></datalist>';
 function openEdit(x,preset){
   editing=x?x.id:null;$("dTitle").textContent=x?"시약 수정":"시약 추가";$("del").hidden=!x;$("dErr").textContent="";{const n=x?rlots(x).length:1;$("dNote").hidden=n<2;$("dNote").textContent="시약명, 종류, 제조사, Cat. No., 부족 기준은 같은 제품의 다른 Lot에도 함께 바뀝니다."}
   const v=x||{qty:1,unit:"vial",received:day(0),...preset};
@@ -333,7 +338,9 @@ $("edit").onsubmit=async e=>{
   e.preventDefault();if(busy)return;
   const v={};F.forEach(([k,,y])=>{const s=$("edit").elements[k].value.trim();v[k]=y==="number"?num(s):s});v.pos=v.pos.toUpperCase();
   if(!v.name){$("dErr").textContent="시약명을 입력해주세요.";return}
-  const clash=rclash(items,v,editing);if(clash&&!(v.qty===0)){$("dErr").textContent=rclashErr(v,clash).message;return}
+  if((v.size>0||v.open>0)&&!(v.size>0&&v.su)){$("dErr").textContent="쓰던 것의 양까지 관리하려면 '1개 용량'과 '용량 단위'를 함께 적어주세요.";return}
+  if(v.size===0)v.size=null;{const o=items.find(i=>i.id===editing);if(v.open>v.size&&!(o&&o.open===v.open&&o.size===v.size)){$("dErr").textContent=`쓰던 것 남은 양(${rq(v.open)} ${v.su})이 1개 용량(${rq(v.size)} ${v.su})보다 많습니다. 단위를 확인해주세요.`;return}}if(!v.open)v.open=null;
+  const clash=rclash(items,v,editing);if(clash&&!rzero(v)){$("dErr").textContent=rclashErr(v,clash).message;return}
   if(rdup(items,v,editing)){$("dErr").textContent=rdupErr(v).message;return}
   const id=editing||uid();
   const ok=await commit(d=>{const a=d.items,i=a.findIndex(x=>x.id===id);if(i<0)a.push({id,...v});else{const k=rkey(a[i]);a.forEach(y=>{if(y.id!==id&&rkey(y)===k)RP.forEach(p=>y[p]=v[p])});a[i]={...a[i],...v}}},(editing?"수정: ":"추가: ")+v.name);
@@ -344,18 +351,35 @@ $("cancel").onclick=()=>$("dlg").close();
 $("rows").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;const x=items.find(i=>i.id===b.closest("tr").dataset.id);
   if("edit"in b.dataset)return openEdit(x);if("bin"in b.dataset)return binItem(x);if("lot"in b.dataset)return newItemLot(x);
-  const d=+b.dataset.d,use=d<0;
+  const d=+b.dataset.d,use=d<0;if(use)return useItem(x);
   form(`${rname(x)} ${use?"사용":"입고 (같은 Lot만)"}`,[["amt",`${use?"사용":"입고"} 수량 (${x.unit||"개"})`,"number",1],["date","날짜","date",day(0)],["exp",use?"실험명":"메모","text",""]],v=>{
     if(!(v.amt>0))throw new Error("수량을 0보다 크게 적어주세요.");
     return commit(D=>{const i=D.items.find(i=>i.id===x.id);if(!i)throw new Error("이미 삭제된 시약입니다.");const before=num(i.qty)||0;
       if(use&&v.amt>before)throw new Error(`남은 수량(${before})보다 많습니다.`);
-      i.qty=+(before+d*v.amt).toFixed(6);D.log.push({id:uid(),date:v.date,kind:"시약",op:use?"사용":"입고",ref:x.id,name:rname(i),amt:v.amt,unit:x.unit||"",exp:v.exp,before,after:i.qty})},`${use?"사용":"입고"}: ${rname(x)} ${v.amt}${x.unit||""}`)},()=>{const e=use&&rlots(x).filter(y=>y.id!==x.id&&num(y.qty)>0&&!rexp(y)&&y.expiry&&(!x.expiry||y.expiry<x.expiry)).sort((a,b)=>cmp(a.expiry,b.expiry))[0];return{hint:!use?"Lot 번호가 다르면 '새 Lot' 버튼으로 따로 등록하세요.":rexp(x)?"유효기한이 지난 Lot입니다.":e?`유효기한이 더 빠른 Lot이 있습니다: ${e.lot||"미기재"} (${e.expiry}, ${e.qty} ${e.unit||"개"})`:""}});
+      i.qty=+(before+d*v.amt).toFixed(6);D.log.push({id:uid(),date:v.date,kind:"시약",op:use?"사용":"입고",ref:x.id,name:rname(i),amt:v.amt,unit:x.unit||"",exp:v.exp,before,after:i.qty})},`${use?"사용":"입고"}: ${rname(x)} ${v.amt}${x.unit||""}`)},()=>{const e=use&&rlots(x).filter(y=>y.id!==x.id&&rhas(y)&&!rexp(y)&&y.expiry&&(!x.expiry||y.expiry<x.expiry)).sort((a,b)=>cmp(a.expiry,b.expiry))[0];return{hint:!use?"Lot 번호가 다르면 '새 Lot' 버튼으로 따로 등록하세요.":rexp(x)?"유효기한이 지난 Lot입니다.":e?`유효기한이 더 빠른 Lot이 있습니다: ${e.lot||"미기재"} (${e.expiry}, ${rtxt([e])})`:""}});
 };
+const RH=["사용한 양 적기","남은 양 적기","통째로 쓴 개수 적기"];
+const rfefo=x=>{const e=rlots(x).filter(y=>y.id!==x.id&&rhas(y)&&!rexp(y)&&y.expiry&&(!x.expiry||y.expiry<x.expiry)).sort((a,b)=>cmp(a.expiry,b.expiry))[0];return rexp(x)?" 유효기한이 지난 Lot입니다.":e?` 유효기한이 더 빠른 Lot이 있습니다: ${e.lot||"미기재"} (${e.expiry}, ${rtxt([e])}).`:""};
+/* 입력값 → 사용량과 사용 후 재고. 화면 안내와 저장이 같은 계산을 씀 */
+function rplan(x,v){const q=num(x.qty)||0,u=x.unit||"개";if(v.n===null||v.n===undefined||!(v.n>=0))throw new Error("양을 적어주세요.");
+  if(v.how===RH[2]){if(!(v.n>0))throw new Error("개수를 0보다 크게 적어주세요.");if(v.n>q)throw new Error(`안 뜯은 것은 ${rq(q)} ${u}뿐입니다. 쓰던 것을 다 썼으면 '남은 양 적기'에서 0을 적어주세요.`);return{qty:r6(q-v.n),open:x.open??null,amt:v.n,unit:u,vol:false}}
+  const y=x.size>0?x:{...x,size:v.size,su:v.su};if(!(y.size>0))throw new Error(`1 ${u}의 용량을 적어주세요. 라벨에 있는 용량입니다. 한 번만 적으면 저장됩니다.`);
+  const a=rcv(v.n,v.nu,y.su);if(a===null)throw new Error(`${v.nu}와 ${y.su}는 서로 바꿔 계산할 수 없습니다. 단위를 맞춰주세요.`);const T=rtot(y);let used=a;
+  if(v.how===RH[0]){if(!(a>0))throw new Error("사용한 양을 0보다 크게 적어주세요.")}
+  else{const op=y.open>0?y.open:r6(q%1*y.size)||y.size;if(!(y.open>0)&&q<=0)throw new Error("남은 재고가 없습니다.");if(a>op)throw new Error(y.open>0?`쓰던 것에는 ${rq(op)} ${y.su}만 있었습니다. 새것을 열었으면 '사용한 양 적기'로 적어주세요.`:`1 ${u} 용량(${rq(op)} ${y.su})보다 많습니다.`);used=r6(op-a);if(!(used>0))throw new Error("남은 양이 쓰기 전과 같습니다.")}
+  const t=rtake(y,used);if(!t)throw new Error(`총 남은 양(${rq(T)} ${y.su})보다 많습니다.`);return{...t,amt:v.how===RH[0]?v.n:used,unit:v.how===RH[0]?v.nu:y.su,size:y.size,su:y.su,vol:true,before:T,after:r6(T-used)}}
+function useItem(x){const u=x.unit||"개",set=x.size>0,us=set?rus(x.su):["mL","µL","g","mg","µg","test","개"];
+  form(`${rname(x)} 사용`,[["how","적는 방법",RH,!set&&x.type==="소모품"?RH[2]:RH[0]],["n","양","number",""],["nu","단위",us,set?x.su:"mL"],...(set?[]:[["size",`1 ${u} 용량 (라벨 기준)`,"number",""],["su","용량 단위",us,"mL"]]),["date","날짜","date",day(0)],["exp","실험명","text",""],["memo","메모","text",""]],v=>{rplan(x,v);
+    return commit(d=>{const i=d.items.find(i=>i.id===x.id);if(!i)throw new Error("이미 삭제된 시약입니다.");const p=rplan(i,v),b=num(i.qty)||0,ob=i.open??null;i.qty=p.qty;
+      const l={id:uid(),date:v.date,kind:"시약",op:"사용",ref:i.id,name:rname(i),amt:p.amt,unit:p.unit,exp:v.exp,memo:v.memo,before:b,after:p.qty};
+      if(p.vol){i.open=p.open;i.size=p.size;i.su=p.su;Object.assign(l,{before:p.before,after:p.after,it:{qb:b,ob,qa:p.qty,oa:p.open,n:p.n,su:p.su,u:i.unit||"개"}})}d.log.push(l)},`사용: ${rname(x)} ${v.how===RH[1]?"남은 양 기록":`${v.n}${v.how===RH[2]?u:v.nu}`}`)},
+    v=>{const f=$("fF").elements,sh=(k,on)=>{if(f[k])f[k].closest("label").style.display=on?"":"none"},c=v.how===RH[2];["nu","size","su"].forEach(k=>sh(k,!c));f.n.closest("label").firstChild.data=c?`통째로 쓴 개수 (${u})`:v.how===RH[0]?"사용한 양":x.open>0?"쓰던 것에 지금 남은 양":"새로 연 것에 지금 남은 양";
+      let h=`지금: ${rtxt([x])}.`;if(v.n!==null)try{const p=rplan(x,v);h+=p.vol?` ${rq(p.amt)} ${p.unit} 사용${p.n?`, 새것 ${p.n} ${u} 개봉`:""} → 안 뜯은 것 ${rq(p.qty)} ${u}, 쓰던 것 ${rq(p.open||0)} ${p.su} (총 ${rq(p.after)} ${p.su}).`:` 사용 후 안 뜯은 것 ${rq(p.qty)} ${u}.`}catch(e){h+=" "+e.message}return{hint:h+rfefo(x)}})}
 function newItemLot(x){const u=x.unit||"개";form(`${x.name} 새 Lot 추가`,[["lot","새 Lot No.","text",""],["qty",`들어온 수량 (${u})`,"number",1],["received","입고일","date",day(0)],["expiry","유효기한","date",""],["freezer","냉동고/냉장고","text",x.freezer||""],["rack","랙","text",x.rack||""],["box","박스","text",x.box||""],["pos","칸 (예: A1)","text",""],["memo","메모","text",""]],v=>{
   if(!v.lot)throw new Error("새 Lot No.를 적어주세요.");if(!(v.qty>0))throw new Error("들어온 수량을 0보다 크게 적어주세요.");
-  return commit(d=>{const o=d.items.find(i=>i.id===x.id);if(!o)throw new Error("이미 삭제된 시약입니다.");const y={id:uid(),...Object.fromEntries(RP.map(k=>[k,o[k]??(k==="min"?null:"")])),unit:o.unit||"",...v,pos:v.pos.toUpperCase()},c=rclash(d.items,y);if(rdup(d.items,y))throw rdupErr(y);if(c)throw rclashErr(y,c);
+  return commit(d=>{const o=d.items.find(i=>i.id===x.id);if(!o)throw new Error("이미 삭제된 시약입니다.");const y={id:uid(),...Object.fromEntries(RP.map(k=>[k,o[k]??(k==="min"?null:"")])),unit:o.unit||"",size:o.size??null,su:o.su||"",open:null,...v,pos:v.pos.toUpperCase()},c=rclash(d.items,y);if(rdup(d.items,y))throw rdupErr(y);if(c)throw rclashErr(y,c);
     d.items.push(y);d.log.push({id:uid(),date:v.received||day(0),kind:"시약",op:"입고",ref:y.id,name:rname(y),amt:v.qty,unit:u,exp:"",memo:"새 Lot",before:0,after:v.qty})},`시약 새 Lot: ${x.name} Lot ${v.lot}`)},
-  ()=>({hint:"시약명, 종류, 제조사, Cat. No., 단위, 부족 기준은 그대로 복사됩니다."+(rlots(x).some(y=>!y.lot)?" 기존 줄의 Lot이 비어 있으니, 섞이지 않게 '수정'에서 채워주세요.":"")}))}
+  ()=>({hint:"시약명, 종류, 제조사, Cat. No., 단위, 1개 용량, 부족 기준은 그대로 복사됩니다."+(rlots(x).some(y=>!y.lot)?" 기존 줄의 Lot이 비어 있으니, 섞이지 않게 '수정'에서 채워주세요.":"")}))}
 $("grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.id)return openEdit(items.find(x=>x.id===b.dataset.id));const[f,r,x]=JSON.parse($("boxSel").value);openEdit(null,{freezer:f,rack:r,box:x,pos:b.dataset.pos})};
 $("add").onclick=()=>openEdit();
 ["q","fType","fState","sort"].forEach(i=>$(i).oninput=render);["boxSel","size"].forEach(i=>$(i).onchange=renderBox);
@@ -715,7 +739,7 @@ function matchSheet(l){const m0=l.filter(x=>x.kind!==ISO&&(x.ic||x.kind===AK[0])
     rows:m.map((x,i)=>{const y=isoOf(x),d=y?idiff(x,y):[],u=y?isoUl(x,y):null;return[i+1,x.target,x.fluor,x.react,ahi(x),ikey(x),x.per,x.ic||"",y?ahi(y):"",y?y.per:"",u,!x.ic?{v:"미지정",s:"low"}:!y?{v:"목록에 없음",s:"bad"}:d.length?{v:d.join(", ")+" 다름",s:"low"}:istate(y)==="exp"?{v:"짝 만료됨",s:"bad"}:istate(y)!=="ok"?{v:istate(y)==="unk"?"짝 잔량 미확인":"짝 다 씀",s:"low"}:{v:"일치",s:"ok"},ialts(x).filter(z=>["ok","unk"].includes(istate(z))).map(z=>ikey(z)+(istate(z)==="unk"?" (잔량 미확인)":"")).join(", ")]})}]}
 
 const cellText=c=>[c.got!=null&&`해동 후 ${M6(c.got)} (회수율 ${Math.round(c.got/c.label*100)}%)`,c.via!=null&&`viability ${c.via}%`,c.used!=null&&`사용 ${M6(c.used)}`,c.made?`${M6(c.rp)} × ${c.rv} vial 재냉동`:c.rest].filter(Boolean).join(", ");
-const howText=x=>x.ab&&x.ab.dil?`원액 ${ul(x.ab.dil.conc)} µg/mL → ${ul(x.ab.dil.wc)} µg/mL ${ul(x.ab.dil.v)} µL (buffer ${ul(x.ab.dil.buf)} µL, ${fl1(x.ab.dil.t)} test 분량)${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:x.ab?x.ab.nv?`새것 ${x.ab.nv} vial × ${ul(x.ab.size)} ${x.unit}${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:`${ul(x.ab.t)} test${x.ab.per?` × ${ul(x.ab.per)} µL`:""}${x.ab.fb>x.ab.fa?`, 새 vial ${x.ab.fb-x.ab.fa}개 개봉`:""}${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:x.cell?cellText(x.cell):x.how==="keep"?`${ul(x.after.left)} µL 그대로 재냉동${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.how==="ali"?`${ul(x.each)} µL × ${x.made.length} aliquot 후 재냉동 (${x.made[0]}${x.made.length>1?"~"+x.made.at(-1):""}번)${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.drop?`남은 ${ul(x.drop)} µL 폐기`:x.kind==="Plasma"&&!x.after.left?"다 씀":"";
+const howText=x=>x.it?`${x.it.n?`새것 ${x.it.n} ${x.it.u} 개봉, `:""}사용 후 총 ${rq(x.after)} ${x.it.su}`:x.ab&&x.ab.dil?`원액 ${ul(x.ab.dil.conc)} µg/mL → ${ul(x.ab.dil.wc)} µg/mL ${ul(x.ab.dil.v)} µL (buffer ${ul(x.ab.dil.buf)} µL, ${fl1(x.ab.dil.t)} test 분량)${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:x.ab?x.ab.nv?`새것 ${x.ab.nv} vial × ${ul(x.ab.size)} ${x.unit}${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:`${ul(x.ab.t)} test${x.ab.per?` × ${ul(x.ab.per)} µL`:""}${x.ab.fb>x.ab.fa?`, 새 vial ${x.ab.fb-x.ab.fa}개 개봉`:""}${x.ab.lot?`, Lot ${x.ab.lot}`:""}`:x.cell?cellText(x.cell):x.how==="keep"?`${ul(x.after.left)} µL 그대로 재냉동${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.how==="ali"?`${ul(x.each)} µL × ${x.made.length} aliquot 후 재냉동 (${x.made[0]}${x.made.length>1?"~"+x.made.at(-1):""}번)${x.drop?`, ${ul(x.drop)} µL 손실`:""}`:x.drop?`남은 ${ul(x.drop)} µL 폐기`:x.kind==="Plasma"&&!x.after.left?"다 씀":"";
 /* ---- 폐기: 재고에서 빼고 trash에 기록을 모음. 되살리면 뺀 만큼 돌려놓음 ---- */
 const WHY=["선택하세요","유효기한 지남","오염","변질·활성 저하","보관 문제 (녹음, 파손)","남은 양이 적어 정리","기타"],binned=id=>D.trash.some(t=>t.ref===id);
 const binBase=(ex)=>[["why","폐기 사유",WHY,ex?WHY[1]:WHY[0]],["date","폐기일","date",day(0)],["memo","메모","text",""]];
@@ -728,8 +752,10 @@ function binPlasma(keys,n){const ss=keys.map(k=>D.samples.find(s=>s.key===k)).fi
     ()=>({hint:one?"적은 번호의 vial만 폐기합니다. 잘못 폐기해도 '폐기' 탭에서 되살릴 수 있습니다.":`${ss.map(s=>s.key).slice(0,8).join(", ")}${ss.length>8?" 등":""}: 남은 vial ${all}개를 모두 폐기합니다.`}))}
 function binCell(x){form(`${cname(x)} 폐기`,[["n",`폐기할 vial 수 (남은 ${x.vials})`,"number",x.vials],...binBase(false)],v=>{binOk(v);if(!(v.n>=1&&v.n%1===0&&v.n<=x.vials))throw new Error(`1~${x.vials} 사이의 정수로 적어주세요.`);
   return commit(d=>{const c=d.cells.find(c=>c.id===x.id);if(!c||c.vials<v.n)throw new Error("그 사이에 재고가 바뀌었습니다. 새로고침 후 다시 해주세요.");c.vials-=v.n;d.trash.push(binRec(v,{kind:"세포",ref:x.id,name:cname(c),lot:"",amt:v.n,unit:"vial",det:`vial당 ${M6(c.per)}`}))},`폐기: ${cname(x)} ${v.n} vial (${v.why})`)})}
-function binItem(x){const q=num(x.qty)||0,ex=!!x.expiry&&x.expiry<day(0);form(`${rname(x)} 폐기`,[["n",`폐기할 수량 (남은 ${q} ${x.unit||"개"})`,"number",q],...binBase(ex)],v=>{binOk(v);if(!(v.n>0&&v.n<=q))throw new Error(`0보다 크고 ${q} 이하로 적어주세요.`);
-  return commit(d=>{const i=d.items.find(i=>i.id===x.id);if(!i||(num(i.qty)||0)<v.n)throw new Error("그 사이에 재고가 바뀌었습니다. 새로고침 후 다시 해주세요.");i.qty=r3((num(i.qty)||0)-v.n);d.trash.push(binRec(v,{kind:"시약",ref:x.id,name:i.name,lot:i.lot||"",amt:v.n,unit:i.unit||"개",exp:i.expiry||""}))},`폐기: ${x.name} ${v.n} ${x.unit||"개"} (${v.why})`)})}
+function binItem(x){const q=num(x.qty)||0,op=x.open>0?x.open:0,u=x.unit||"개",W=["전부","안 뜯은 것 일부","쓰던 것만"].slice(0,op?3:2).filter((w,i)=>i!==1||q>0),how=op?W:null;
+  form(`${rname(x)} 폐기`,[...(how?[["how","폐기할 것",how,how[0]]]:[]),...(q>0?[["n",`폐기할 안 뜯은 수량 (남은 ${rq(q)} ${u})`,"number",q]]:[]),...binBase(rexp(x))],v=>{binOk(v);const h=how?v.how:"안 뜯은 것 일부",dq=h==="전부"?q:h==="쓰던 것만"?0:v.n,dop=h==="전부"||h==="쓰던 것만"?op:0;if(h==="안 뜯은 것 일부"&&!(dq>0&&dq<=q))throw new Error(`0보다 크고 ${rq(q)} 이하로 적어주세요.`);
+    return commit(d=>{const i=d.items.find(i=>i.id===x.id);if(!i||(num(i.qty)||0)<dq||(dop&&i.open!==dop))throw new Error("그 사이에 재고가 바뀌었습니다. 새로고침 후 다시 해주세요.");i.qty=r6((num(i.qty)||0)-dq);if(dop)i.open=null;d.trash.push(binRec(v,{kind:"시약",ref:x.id,name:i.name,lot:i.lot||"",cat:[i.maker,i.cat].filter(Boolean).join(" "),amt:dq||dop,unit:dq?u:i.su,det:dop?(dq?"+ ":"")+`쓰던 것 ${rq(dop)} ${i.su}`:"",dq,dop,exp:i.expiry||""}))},`폐기: ${rname(x)} (${v.why})`)},
+    v=>{const n=$("fF").elements.n;if(n)n.closest("label").style.display=!how||v.how==="안 뜯은 것 일부"?"":"none";return{hint:`지금: ${rtxt([x])}. 잘못 폐기해도 '폐기' 탭에서 되살릴 수 있습니다.`}})}
 function binAbs(ids){const xs=ids.map(aof).filter(x=>x&&(aamt(x)>0||aunk(x)));if(!xs.length)return say("폐기할 항체가 없습니다.",true);const x=xs[0],one=xs.length===1,HOW=["이 Lot 전부","새 vial 일부","쓰던 vial만"],how=one&&x.full>0&&x.vsize>0&&(x.full>1||aopen(x)>0)?HOW.slice(0,aopen(x)>0?3:2):null;
   form(one?`${aname(x)} ${lname(x)} 폐기`:`항체 ${xs.length}줄 폐기`,[...(how?[["how","폐기할 것",how,how[0]],["n",`새 vial 일부면 vial 수 (새것 ${x.full})`,"number",""]]:[]),...binBase(xs.every(isExp))],v=>{binOk(v);const h=how?v.how:HOW[0];if(h===HOW[1]&&!(v.n>=1&&v.n%1===0&&v.n<=x.full))throw new Error(`폐기할 새 vial 수를 1~${x.full} 사이의 정수로 적어주세요.`);
     return commit(d=>{for(const x0 of xs){const y=aget(d,x0.id),un=aunk(y),a0=aamt(y);if(!un&&a0<=0)throw new Error(`${aname(y)} ${lname(y)}: 이미 재고가 없습니다.`);const f0=y.full??null,df=h===HOW[0]?f0||0:h===HOW[1]?v.n:0,amt=un?0:h===HOW[0]?a0:h===HOW[1]?r3(v.n*y.vsize):aopen(y);
@@ -746,7 +772,7 @@ $("bRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=
   commit(d=>{const t=d.trash.find(t=>t.id===id);if(!t)throw new Error("이미 되살린 기록입니다.");const no="재고 목록에서 삭제되어 되살릴 수 없습니다.";
     if(t.kind==="Plasma"){const s=d.samples.find(s=>s.key===t.ref);if(!s)throw new Error(no);for(const w of t.vials){const v=s.vials.find(v=>v.n===w.n);if(!v||v.st!==ST[2])throw new Error(`${w.n}번 vial의 상태가 그 뒤에 바뀌어 되살릴 수 없습니다. 'vial 보기'에서 직접 고쳐주세요.`);Object.assign(v,{st:w.st,left:w.left,thaw:w.thaw,used:w.used})}}
     else if(t.kind==="세포"){const c=d.cells.find(c=>c.id===t.ref);if(!c)throw new Error(no);c.vials+=t.amt}
-    else if(t.kind==="시약"){const i=d.items.find(i=>i.id===t.ref);if(!i)throw new Error(no);i.qty=r3((num(i.qty)||0)+t.amt)}
+    else if(t.kind==="시약"){const i=d.items.find(i=>i.id===t.ref);if(!i)throw new Error(no);i.qty=r6((num(i.qty)||0)+(t.dq??t.amt));if(t.dop)i.open=r6((i.open||0)+t.dop)}
     else{const x=d.abs.find(x=>x.id===t.ref);if(!x)throw new Error(no);if(t.un){if(aamt(x)>0)throw new Error("그 뒤에 잔량이 입력되어 되살릴 수 없습니다.");x.vol=null;x.tests=null;x.full=null}else{if(au(x)!==t.unit)throw new Error("그 뒤에 단위가 바뀌어 되살릴 수 없습니다.");aset(x,r3(aamt(x)+t.amt));if(t.df!==null)x.full=(x.full||0)+t.df;else x.full=null}}
     d.trash=d.trash.filter(x=>x.id!==id)},"폐기 되살림: "+t.name).then(ok=>ok&&say(`${t.name}을(를) 재고로 되살렸습니다.`))};
 $("bExp").onclick=()=>{const l=bins().reverse();if(!l.length)return say("내보낼 폐기 기록이 없습니다.",true);
@@ -761,11 +787,12 @@ $("lRows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=
     if(l.kind==="Plasma"){const s=d.samples.find(s=>s.key===l.ref),v=s&&s.vials.find(v=>v.n===l.vial);if(!v||JSON.stringify(snap(v))!==JSON.stringify(l.after))throw new Error(late);if(l.made){const kids=l.made.map(n=>s.vials.find(x=>x.n===n));if(kids.some(k=>!k||k.st!==ST[0]||k.vol!==l.each||k.used))throw new Error("나눠 담은 vial을 이미 썼거나 고쳐서 되돌릴 수 없습니다. 그 기록부터 되돌려주세요.");s.vials=s.vials.filter(x=>!l.made.includes(x.n))}Object.assign(v,l.before)}
     else if(l.kind==="항체"){const x=d.abs.find(x=>x.id===l.ref);if(!x||au(x)!==l.unit||aamt(x)!==l.after||(l.ab&&l.ab.fa!==undefined&&(x.full??null)!==l.ab.fa))throw new Error(late);aset(x,l.before);if(l.ab&&l.ab.fb!==undefined)x.full=l.ab.fb;if(l.ab&&l.ab.nv)x.vsize=l.ab.zb;if(l.ab&&l.ab.first&&x.opened===l.date)x.opened=""}
     else if(l.kind==="세포"){const c=d.cells.find(c=>c.id===l.ref);if(!c||c.vials!==l.after)throw new Error(late);const m=l.cell&&l.cell.made;if(m){const k=d.cells.find(c=>c.id===m);if(!k||k.vials!==l.cell.rv||k.per!==l.cell.rp)throw new Error("다시 얼린 stock을 이미 썼거나 고쳐서 되돌릴 수 없습니다. 그 기록부터 되돌려주세요.");d.cells=d.cells.filter(c=>c.id!==m)}c.vials=l.before}
+    else if(l.it){const i=d.items.find(i=>i.id===l.ref);if(!i||(num(i.qty)||0)!==l.it.qa||(i.open??null)!==l.it.oa)throw new Error(late);i.qty=l.it.qb;i.open=l.it.ob}
     else{const i=d.items.find(i=>i.id===l.ref);if(!i||(num(i.qty)||0)!==l.after)throw new Error(late);i.qty=l.before}
     d.log=d.log.filter(l=>l.id!==id)},"사용 기록 취소: "+x.name)};
 $("lExp").onclick=()=>{const l=logs().reverse();if(!l.length)return say("내보낼 사용 기록이 없습니다.",true);const q=$("lq").value.trim(),smp=new Map(D.samples.map(s=>[s.key,s]));
   xlsx("사용기록",[{name:"사용 기록",title:"재고 사용 기록",sub:`${q?`검색: ${q}`:"전체 기록"} ${l.length}건  |  출력일 ${day(0)}`,cols:[["No.",6],["날짜",12],["실험",24],["구분",13],["대상 (검체, Lot, 시약)",30],["질환",13],["채혈일",12],["채혈 튜브",11],["vial 번호",10],["사용량",11],["단위",8],["사용 후 남은 양",15],["상세 (test, 재냉동 등)",30],["메모",24,"left"]],
-    rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",s?s.tube||"미표기":"",x.vial,x.amt,x.unit,p?(x.made?x.made.length*x.each:x.after.left||0):x.after,howText(x),x.memo]})}])};
+    rows:l.map((x,i)=>{const p=x.kind==="Plasma",s=p&&smp.get(x.ref);return[i+1,x.date,x.exp,`${x.kind} ${x.op}`,p?x.ref:x.name,s?s.dx:"",s?s.drawn:"",s?s.tube||"미표기":"",x.vial,x.amt,x.unit,p?(x.made?x.made.length*x.each:x.after.left||0):x.it?`${rq(x.after)} ${x.it.su}`:x.after,howText(x),x.memo]})}])};
 
 /* ---- CSV ---- */
 function saveCsv(name,rows){
@@ -774,8 +801,8 @@ function saveCsv(name,rows){
 }
 $("tpl").onclick=()=>{const k=Object.keys(CSV);saveCsv("reagents",[k.map(x=>CSV[x]),...items.map(i=>k.map(x=>i[x]))])};
 $("exp").onclick=()=>{if(!items.length)return say("내보낼 시약이 없습니다.",true);const l=[...items].sort((a,b)=>cmp(a.name,b.name)||cmp(rkey(a),rkey(b))||cmp(a.lot||"",b.lot||""));
-  xlsx("시약_재고",[{name:"시약 재고",title:"시약 재고 현황",sub:`전체 ${l.length}개  |  출력일 ${day(0)}`,cols:[["No.",6],["시약명",28,"left"],["종류",10],["제조사",16],["Cat. No.",14],["Lot No.",14],["보관 위치",24],["수량",9],["단위",8],["입고일",12],["유효기한",12],["상태",13],["메모",26,"left"]],
-    rows:l.map((x,i)=>{const t=state(x).filter((k,_,a)=>!(k==="low"&&a.includes("zero")));return[i+1,x.name,x.type,x.maker,x.cat,x.lot,loc(x),x.qty??0,x.unit,x.received,x.expiry,t.length?{v:t.map(k=>({low:"부족",soon:"만료 임박",exp:"만료됨",zero:"다 씀"})[k]).join(", "),s:t.includes("exp")?"bad":"low"}:{v:"정상",s:"ok"},x.memo]})}])};
+  xlsx("시약_재고",[{name:"시약 재고",title:"시약 재고 현황",sub:`전체 ${l.length}개  |  출력일 ${day(0)}`,cols:[["No.",6],["시약명",28,"left"],["종류",10],["제조사",16],["Cat. No.",14],["Lot No.",14],["보관 위치",24],["안 뜯은 수량",11],["단위",8],["쓰던 것 남은 양",13],["1개 용량",12],["총 남은 양",13],["입고일",12],["유효기한",12],["상태",13],["메모",26,"left"]],
+    rows:l.map((x,i)=>{const t=state(x).filter((k,_,a)=>!(k==="low"&&a.includes("zero")));return[i+1,x.name,x.type,x.maker,x.cat,x.lot,loc(x),x.qty??0,x.unit,x.open>0?`${rq(x.open)} ${x.su}`:"",x.size>0?`${rq(x.size)} ${x.su}`:"",x.size>0?`${rq(rtot(x))} ${x.su}`:"",x.received,x.expiry,t.length?{v:t.map(k=>({low:"부족",soon:"만료 임박",exp:"만료됨",zero:"다 씀"})[k]).join(", "),s:t.includes("exp")?"bad":"low"}:{v:"정상",s:"ok"},x.memo]})}])};
 /* ---- Excel(.xlsx) 만들기: 외부 라이브러리 없이 직접 작성 ---- */
 const XS={title:1,sub:2,head:3,mid:4,left:5,int:6,ml:7,ok:8,low:9,bad:10};
 function xlsx(name,sheets){
@@ -810,9 +837,9 @@ $("file").onchange=async()=>{
   if(!keys.includes("name"))return say("첫 줄에 '시약명' 열이 없습니다. CSV 양식 받기로 받은 파일의 제목 줄을 그대로 써주세요.",true);
   const bad=[],add=[];
   rows.forEach((r,n)=>{const o={};keys.forEach((k,i)=>{if(k)o[k]=(r[i]||"").trim()});let err=o.name?"":"시약명 없음";
-    for(const k of["qty","min"])if(k in o){o[k]=num(o[k].replace(/,/g,""));if(o[k]!==null&&!(o[k]>=0))err=CSV[k]+" 값 오류"}
+    for(const k of["qty","min","size","open"])if(k in o){o[k]=num(o[k].replace(/,/g,""));if(o[k]!==null&&!(o[k]>=0))err=CSV[k]+" 값 오류"}
     for(const k of["received","expiry"])if(o[k]){const m=o[k].match(/^(\d{4})[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})\.?$/),v=m&&`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;if(!v||isNaN(Date.parse(v)))err=CSV[k]+" 형식 오류";else o[k]=v}
-    if(o.pos)o.pos=o.pos.toUpperCase();if(!o.id)o.id=uid();err?bad.push(`${n+2}행 ${err}`):add.push(o)});
+    if(!err&&(o.open>0||o.size>0)&&!(o.size>0&&o.su))err="쓰던 양을 적으려면 1개 용량과 용량 단위가 필요합니다";if(o.pos)o.pos=o.pos.toUpperCase();if(!o.id)o.id=uid();err?bad.push(`${n+2}행 ${err}`):add.push(o)});
   if(bad.length)return say("가져오지 않았습니다. 다음을 고쳐주세요: "+bad.slice(0,8).join(", ")+(bad.length>8?` 외 ${bad.length-8}건`:""),true);
   if(!add.length)return say("가져올 시약이 없습니다.",true);
   const up=add.filter(o=>items.some(x=>x.id===o.id)).length;
